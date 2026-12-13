@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { GameCommand } from '../src/engine/types';
 import { createRun } from '../src/engine/engine';
 const replay=JSON.parse(readFileSync(new URL('../src/engine/__tests__/golden-replay.json',import.meta.url),'utf8')) as {seed:string;commands:GameCommand[]};
-const SAVE='runechain.save.v3';
+const SAVE='runechain.save.v4';
 const SETTINGS='runechain.settings.v2';
 
 test('tutorial teaches all steps and completion survives reload',async({page})=>{
@@ -29,12 +29,12 @@ async function runReplay(page:Page,speed:'1x'|'instant'){
   const s=JSON.parse((await page.evaluate(key=>localStorage.getItem(key),SAVE))!);
   switch(c.type){
    case 'CHOOSE_MAP_NODE': {const n=s.map.find((x:{id:string})=>x.id===c.nodeId);await page.getByRole('button',{name:`Column ${n.column+1}, row ${n.row+1}: ${n.type}`}).click();break;}
-   case 'PLAY_TILE': {const i=s.hand.findIndex((x:{id:string})=>x.id===c.tileId);await page.locator('.hand-tile').nth(i).click();await page.getByRole('button',{name:c.end==='left'?'Place left':'Place right'}).click();break;}
+   case 'PLAY_TILE': {const i=s.hand.findIndex((x:{id:string})=>x.id===c.tileId);if(c.targetId)await page.locator(`[data-enemy-id="${c.targetId}"]`).click();await page.locator('.hand-tile').nth(i).click();await page.getByRole('button',{name:c.end==='left'?'Place left':'Place right'}).click();break;}
    case 'DISCARD_TILE': {const i=s.hand.findIndex((x:{id:string})=>x.id===c.tileId);await page.locator('.hand-tile').nth(i).click();await page.getByRole('button',{name:'Discard selected'}).click();break;}
    case 'END_TURN':await page.getByRole('button',{name:'End turn'}).click();break;
    case 'CHOOSE_REWARD': {const r=s.rewardChoices.find((x:{id:string})=>x.id===c.rewardId);await page.getByRole('button',{name:r.label}).click();break;}
    case 'CHOOSE_TREASURE': {const {RELIC_DEFS}=await import('../src/engine/relics');const r=RELIC_DEFS.find(x=>x.id===c.relicId)!;await page.getByRole('button',{name:r.name}).click();break;}
-   case 'REST_ACTION':await page.getByRole('button',{name:'Rest and heal'}).click();break;
+   case 'REST_ACTION':if(c.action==='heal')await page.getByRole('button',{name:'Rest and heal'}).click();else {await page.getByRole('button',{name:'Remove a tile'}).click();await page.getByRole('button',{name:`Remove ${c.tileId}`}).click();}break;
    case 'LEAVE_SHOP':await page.getByRole('button',{name:'Leave shop'}).click();break;
    case 'BUY_SHOP_ITEM': {const offer=s.shopOffers.find((x:{id:string})=>x.id===c.offerId);const {RELIC_DEFS}=await import('../src/engine/relics');const label=offer.kind==='relic'?RELIC_DEFS.find(x=>x.id===offer.relicId)!.name:offer.kind==='heal'?'Heal 25 HP':'New random tile';await page.getByRole('button',{name:label}).click();break;}
    default:throw Error(`Unsupported replay command ${c.type}`);
@@ -46,5 +46,5 @@ async function runReplay(page:Page,speed:'1x'|'instant'){
 test('a complete replay has the same hash with normal and instant presentation, without console errors',async({browser})=>{
  const a=await browser.newContext();const b=await browser.newContext();
  const normal=await runReplay(await a.newPage(),'1x');const instant=await runReplay(await b.newPage(),'instant');
- expect(normal).toBe(instant);expect(normal).toBe('ccb0ebb559a107769e5dffc9ed16ea28cceb2f5f32e5dbb4706ee740ef5ad460');await a.close();await b.close();
+ expect(normal).toBe(instant);expect(normal).toBe('44c981e807b3734b4111510a1cd57c42dbae73b9a08345a56d39452e6c591de5');await a.close();await b.close();
 });

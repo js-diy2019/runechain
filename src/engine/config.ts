@@ -46,6 +46,36 @@ export const CONFIG = {
   mapColumns: 5,
   mapRows: 3,
   nodeWeights: { battle: 5, shop: 2, rest: 2, treasure: 2, elite: 2 },
+  // Rarity weights are selected first, then a relic uniformly within that rarity.
+  // Boss rewards use their own table; shops and ordinary rewards cannot roll boss relics.
+  relicRarityWeights: {
+    reward: [
+      {common:70,uncommon:25,rare:5,boss:0},
+      {common:50,uncommon:35,rare:15,boss:0},
+      {common:35,uncommon:40,rare:25,boss:0},
+    ],
+    shop: [
+      {common:60,uncommon:30,rare:10,boss:0},
+      {common:45,uncommon:35,rare:20,boss:0},
+      {common:30,uncommon:40,rare:30,boss:0},
+    ],
+    boss: [
+      {common:0,uncommon:20,rare:40,boss:40},
+      {common:0,uncommon:15,rare:40,boss:45},
+      {common:0,uncommon:10,rare:40,boss:50},
+    ],
+  },
+  // Blight tile stats: neutral pip pair, self-damage and chain-bonus penalty.
+  curseStats: {
+    'ash-clog': {pips:[0,0],selfDamage:0,chainPenalty:0},
+    'dull-clog': {pips:[1,1],selfDamage:0,chainPenalty:0},
+    'sealed-clog': {pips:[2,2],selfDamage:0,chainPenalty:0},
+    'blood-pact': {pips:[1,2],selfDamage:2,chainPenalty:0},
+    'blood-price': {pips:[3,3],selfDamage:4,chainPenalty:0},
+    'broken-link': {pips:[2,4],selfDamage:0,chainPenalty:2},
+    'rusted-link': {pips:[3,4],selfDamage:0,chainPenalty:3},
+    'bitter-link': {pips:[4,5],selfDamage:2,chainPenalty:2},
+  },
   minDeckSize: 5,
   battleGold: 25,
   battleGoldScaling: 5,
@@ -63,6 +93,10 @@ export const CONFIG = {
   eliteStats: [[55,8],[60,7],[52,9],[58,8],[62,7]],
   bossStats: [[75,8],[90,9],[105,10],[100,11]],
   bossPatterns: [[[1,1.2],[1.4,0.8]], [[1.1,0.9,1.2],[1.4,1]], [[1,1.3],[1.2,1.5,0.8]], [[1.2,0.8],[1.5,0.9]]],
+  // Weights for one, two, or three enemies; bosses stay solo until tuned.
+  encounterSizeWeights: [[80,20,0],[65,30,5],[50,35,15]],
+  encounterHpScale: [1,0.65,0.5],
+  encounterAttackScale: [1,0.8,0.65],
   phaseThreshold: 0.5,
   enemyDebuff: 2, enemySelfHeal: 4,
   newRelic: { firstBlock:3, engravedGold:3, richThreshold:100, richBlock:2, longChain:5, longBlock:1, killStrength:1, turnGold:1 },

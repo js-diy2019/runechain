@@ -16,6 +16,8 @@ export function animationFor(event: GameEvent): AnimationDescriptor {
     case 'BURN_APPLIED': return {kind:'burn',label:`Burn ${event.stacks}`,duration:180,sound:'burn'};
     case 'BURN_TICKED': return {kind:'burn',label:`Burn −${event.damage}`,duration:260,sound:'burn'};
     case 'TILE_DRAWN': return {kind:'notice',label:`Draw ${event.count}`,duration:150};
+    case 'CURSE_GAINED': return {kind:'reaction',label:'Blight gained',duration:250,sound:'invalid'};
+    case 'CURSE_TRIGGERED': return {kind:'reaction',label:'Blight triggered',duration:250,sound:'invalid'};
     case 'TILE_DISCARDED': return {kind:'snap',label:'Discard',duration:180,sound:'tile'};
     case 'ENEMY_ATTACKED': return {kind:'damage',label:`${event.damage} damage · ${event.blocked} blocked`,duration:300,sound:event.blocked?'block':'damage'};
     case 'TURN_ENDED': return {kind:'notice',label:`Turn ${event.turn}`,duration:180};

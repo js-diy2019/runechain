@@ -1,3 +1,4 @@
+import type { CurseId } from "./curses";
 import type { Element, End, RewardChoice } from "./types";
 
 export type GameEvent =
@@ -8,26 +9,29 @@ export type GameEvent =
       enemyHp: number;
       enemyAttack: number;
       combatIndex: number;
+      enemies?: Array<{id:string;name:string;hp:number;attack:number}>;
     }
-  | { type: "TILE_PLAYED"; tileId: string; end: End; damage: number; chainLength: number; element?: Element }
-  | { type: "REACTION"; element: Exclude<Element, "neutral">; damage?: number; burnApplied?: number; block?: number; drawn?: number; selfDamage?: number; totalDamage?: number; echoed?: boolean }
-  | { type: "ENEMY_DAMAGED"; amount: number; source: string }
+  | { type: "TILE_PLAYED"; tileId: string; end: End; damage: number; chainLength: number; element?: Element; enemyId?: string }
+  | { type: "REACTION"; element: Exclude<Element, "neutral">; damage?: number; burnApplied?: number; block?: number; drawn?: number; selfDamage?: number; totalDamage?: number; echoed?: boolean; enemyId?: string }
+  | { type: "ENEMY_DAMAGED"; amount: number; source: string; enemyId?: string }
   | { type: "PLAYER_DAMAGED"; amount: number; source: string }
   | { type: "BLOCK_GAINED"; amount: number }
-  | { type: "BURN_APPLIED"; stacks: number }
-  | { type: "BURN_TICKED"; damage: number; remainingStacks: number }
+  | { type: "BURN_APPLIED"; stacks: number; enemyId?: string }
+  | { type: "BURN_TICKED"; damage: number; remainingStacks: number; enemyId?: string }
   | { type: "TILE_DRAWN"; count: number }
+  | { type: "CURSE_GAINED"; tileId: string; curseId: CurseId; enemyId?: string }
+  | { type: "CURSE_TRIGGERED"; tileId: string; curseId: CurseId; hpCost: number; chainPenalty: number }
   | { type: "TILE_DISCARDED"; tileId: string }
-  | { type: "ENEMY_ATTACKED"; attack: number; blocked: number; damage: number }
+  | { type: "ENEMY_ATTACKED"; attack: number; blocked: number; damage: number; enemyId?: string }
   | { type: "TURN_ENDED"; turn: number }
-  | { type: "ENEMY_DIED"; enemyName: string }
+  | { type: "ENEMY_DIED"; enemyName: string; enemyId?: string }
   | { type: "REWARD_OFFERED"; choices: RewardChoice[] }
   | { type: "REWARD_CHOSEN"; rewardId: string; kind: RewardChoice["kind"] }
   | { type: "PLAYER_DIED" }
   | { type: "TILE_ENGRAVED"; tileId: string; engravingId: string }
-  | { type: "ENEMY_HEALED"; amount: number }
+  | { type: "ENEMY_HEALED"; amount: number; enemyId?: string }
   | { type: "PLAYER_WEAKENED"; amount: number }
-  | { type: "PHASE_CHANGE"; phase: number; intent: number }
+  | { type: "PHASE_CHANGE"; phase: number; intent: number; enemyId?: string }
   | { type: "MAP_NODE_CHOSEN"; nodeId: string; nodeType: string }
   | { type: "GOLD_GAINED"; amount: number }
   | { type: "RELIC_GAINED"; relicId: string }

@@ -51,7 +51,7 @@ it('migrates v1 and v2 and round-trips v3',()=>{
   const s=createRun('save');const v2={...s,version:2};const migrated=migrateV2(JSON.stringify(v2));
   expect(migrated.difficulty).toBe(0); expect(deserializeState(serializeState(migrated))).toEqual(migrated);
   const v1={...s,version:1,phase:'combat',player:{hp:25,maxHp:50,block:0}};
-  expect(migrateV1(JSON.stringify(v1)).version).toBe(3);
+  expect(migrateV1(JSON.stringify(v1)).version).toBe(4);
 });
 it('new enemy debuff and healing are telegraphed and applied',()=>{
   const s=makeState();s.floor=2;s.enemy=makeEnemy(ENEMY_DEFS.find(d=>d.id==='regular-8')!,2);s.hand=[makeTile('x',3,'neutral',3,'neutral')];

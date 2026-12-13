@@ -1,11 +1,12 @@
 import { CONFIG } from './config';
+import type { CurseId } from './curses';
 import type { EnemyState } from './types';
 export type CombatKind = 'battle' | 'elite' | 'boss';
-export interface EnemyDef { id: string; name: string; kind: CombatKind; floors: number[]; statsIndex: number; phases?: number[][]; playerStrengthOnAttack?: number; debuffOnAttack?: number; healOnAttack?: number; }
+export interface EnemyDef { id: string; name: string; kind: CombatKind; floors: number[]; statsIndex: number; phases?: number[][]; playerStrengthOnAttack?: number; debuffOnAttack?: number; healOnAttack?: number; onDefeat?: Array<{action:'gain_curse';curseId:CurseId}>; }
 export const ENEMY_DEFS: EnemyDef[] = [
   ...['Ember Imp','Frost Whelp','Gloom Adept','Cinder Brute','Rime Stalker','Void Revenant','Ash Cultist','Hex Warden'].map((name,i) => ({ id:`regular-${i}`, name, kind:'battle' as const, floors:i<2?[1]:i<5?[1,2]:[2,3], statsIndex:i })),
-  ...['Mist Hexer','Moss Mender','Glass Duelist','Stone Caller'].map((name,i) => ({id:`regular-${i+8}`,name,kind:'battle' as const,floors:[2,3],statsIndex:i+8,phases:[CONFIG.regularPatterns[i]], ...(i===0?{debuffOnAttack:CONFIG.enemyDebuff}:{}), ...(i===1?{healOnAttack:CONFIG.enemySelfHeal}:{})})),
-  ...['Iron Sentinel','Ash Champion','Void Hunter','Rune Giant','Sable Knight'].map((name,i) => ({id:`elite-${i}`,name,kind:'elite' as const,floors:[2,3],statsIndex:i, ...(i === 2 ? {playerStrengthOnAttack: CONFIG.enemyGiftStrength} : {})})),
+  ...['Mist Hexer','Moss Mender','Glass Duelist','Stone Caller'].map((name,i) => ({id:`regular-${i+8}`,name,kind:'battle' as const,floors:[2,3],statsIndex:i+8,phases:[CONFIG.regularPatterns[i]], ...(i===0?{debuffOnAttack:CONFIG.enemyDebuff,onDefeat:[{action:'gain_curse' as const,curseId:'ash-clog' as const}]}:{}), ...(i===1?{healOnAttack:CONFIG.enemySelfHeal}:{})})),
+  ...['Iron Sentinel','Ash Champion','Void Hunter','Rune Giant','Sable Knight'].map((name,i) => ({id:`elite-${i}`,name,kind:'elite' as const,floors:[2,3],statsIndex:i, ...(i === 2 ? {playerStrengthOnAttack: CONFIG.enemyGiftStrength} : {}), ...(i===1?{onDefeat:[{action:'gain_curse' as const,curseId:'blood-pact' as const}]}:{})})),
   ...['The Furnace','Winter Regent','The Hollow King','The Mirror King'].map((name,i) => ({id:`boss-${i+1}`,name,kind:'boss' as const,floors:[Math.min(i+1,3)],statsIndex:i,phases:CONFIG.bossPatterns[i]})),
 ];
 export const ENEMY_NAMES = ENEMY_DEFS.filter(d=>d.kind==='battle').map(d=>d.name);

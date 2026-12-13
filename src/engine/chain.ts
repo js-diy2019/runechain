@@ -1,3 +1,4 @@
+import { getCurse } from "./curses";
 import { getEngraving } from "./engravings";
 import type { End, PlacedTile, Tile, TileHalf } from "./types";
 
@@ -23,6 +24,7 @@ export function canPlace(chain: PlacedTile[], tile: Tile, end: End): boolean {
 
 /** Which ends the tile can legally attach to (both ends on an empty chain). */
 export function getLegalEnds(chain: PlacedTile[], tile: Tile): End[] {
+  if (tile.curseId && !getCurse(tile.curseId)?.playable) return [];
   if (chain.length === 0) {
     return ["left", "right"];
   }
@@ -41,32 +43,34 @@ export function getLegalEnds(chain: PlacedTile[], tile: Tile): End[] {
  * keeps its original orientation — see DECISIONS.md.
  */
 export function orientTile(chain: PlacedTile[], tile: Tile, end: End): PlacedTile | null {
+  if (tile.curseId && !getCurse(tile.curseId)?.playable) return null;
+  const curse = tile.curseId ? {curseId:tile.curseId} : {};
   if (chain.length === 0) {
     // The first tile can always be played, in its original orientation.
-    return { tileId: tile.id, engraving: tile.engraving, left: tile.a, right: tile.b };
+    return { tileId: tile.id, engraving: tile.engraving, ...curse, left: tile.a, right: tile.b };
   }
 
   if (getEngraving(tile.engraving)?.wild && ![tile.a.pips,tile.b.pips].includes((end === "left" ? chain[0].left : chain[chain.length - 1].right).pips)) {
-    return {tileId:tile.id,left:tile.a,right:tile.b,engraving:tile.engraving};
+    return {tileId:tile.id,left:tile.a,right:tile.b,engraving:tile.engraving,...curse};
   }
   const openEnd = end === "left" ? chain[0].left : chain[chain.length - 1].right;
 
   if (end === "right") {
     if (tile.a.pips === openEnd.pips) {
-      return { tileId: tile.id, engraving: tile.engraving, left: tile.a, right: tile.b };
+      return { tileId: tile.id, engraving: tile.engraving, ...curse, left: tile.a, right: tile.b };
     }
     if (tile.b.pips === openEnd.pips) {
-      return { tileId: tile.id, engraving: tile.engraving, left: tile.b, right: tile.a };
+      return { tileId: tile.id, engraving: tile.engraving, ...curse, left: tile.b, right: tile.a };
     }
     return null;
   }
 
   // end === "left": the tile's right half touches the chain.
   if (tile.b.pips === openEnd.pips) {
-    return { tileId: tile.id, engraving: tile.engraving, left: tile.a, right: tile.b };
+    return { tileId: tile.id, engraving: tile.engraving, ...curse, left: tile.a, right: tile.b };
   }
   if (tile.a.pips === openEnd.pips) {
-    return { tileId: tile.id, engraving: tile.engraving, left: tile.b, right: tile.a };
+    return { tileId: tile.id, engraving: tile.engraving, ...curse, left: tile.b, right: tile.a };
   }
   return null;
 }

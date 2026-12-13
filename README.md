@@ -13,6 +13,7 @@ npm test
 npx playwright install chromium  # install a browser and system dependencies first
 npm run test:e2e
 npm run build
+npm run validate:content    # currently fails: M5 content is incomplete
 npm run simulate             # 500 seeded bot runs
 npm run simulate -- 2000     # override run count
 ```
@@ -24,8 +25,12 @@ Open the Vite URL. `npm run preview` serves a production build. The headless sim
 - Enter a seed, choose an unlocked Ascension, and start; Continue resumes the local run. History displays the latest 50 runs; its **Use seed** button fills the start screen. Copy seed uses the clipboard and falls back to a selectable field. Settings includes large text, reduced motion, animation speed, music and SFX levels, and mute. Learn to play opens a scripted, isolated tutorial; it can be skipped or replayed. Skip animations flushes the presentation queue.
 - Choose a highlighted map node. Its `→` row labels list its connections. B = battle, E = elite, S = shop, R = rest, T = treasure; the last node is a boss.
 - Click a tile then a highlighted chain end. Alternatively, use **Tab/Shift+Tab** to navigate, **Enter/Space** to activate, **Left/Right arrows** within the hand or chain ends, **E** to end turn and **D** to discard a selected tile. The engine orients tiles. The chain scrolls internally.
-- Deck opens the collection; shop/rest removal opens it in removal mode. The engraving reward opens a tile selector, followed by two seeded engraving options. Expand the rules/engraving guides, relics and node descriptions for click/tap explanations; element names and shapes accompany color. The combat log expands and scrolls through the last 20 events.
-- Saves use `runechain.save.v3`; existing v1 or v2 saves are migrated. Invalid saves are cleared with a visible warning. Settings (`runechain.settings.v2`, migrated from v1), history (`runechain.history.v1`), and the small duration/session record (`runechain.session.v1`) are separate from the run. Browser storage is origin/device specific and may be unavailable or cleared.
+- Deck opens the collection; shop/rest removal opens it in removal mode. The dialog confines keyboard focus, closes with Escape, and returns focus to its opener. The engraving reward opens a tile selector, followed by two seeded engraving options. Expand the rules/engraving guides, relics and node descriptions for click/tap explanations; element names and shapes accompany color. The combat log expands and scrolls through the last 20 events.
+- Saves use `runechain.save.v4`; existing v1, v2, and v3 saves are migrated. Invalid saves are quarantined with a visible warning when storage permits. Settings (`runechain.settings.v2`, migrated from v1), history (`runechain.history.v1`), and the small duration/session record (`runechain.session.v1`) are separate from the run. Browser storage is origin/device specific and may be unavailable or cleared.
+
+## M5 in progress: Blight
+
+Eight Blight tile definitions and their play, discard, save and removal behavior are implemented, and two data-driven enemy defeat effects can add them to normal runs. Event acquisition is not implemented yet. Unplayable Blights occupy hand slots; playable Blights inflict HP costs and/or reduce their own chain bonus. Shop and rest removal retain the existing minimum deck size. Normal encounters now generate one to three enemies, with target controls and deterministic turn order. Rewards, shops and treasure use provisional rarity-weighted relic offers; boss relics are restricted to boss rewards. See `DECISIONS.md` and `BALANCE_CHANGELOG.md` for provisional rules and values.
 
 ## Rules
 
@@ -46,4 +51,4 @@ Open the Vite URL. `npm run preview` serves a production build. The headless sim
 
 ## Limitations
 
-Milestone 4 is in progress: browser E2E and Lighthouse have not yet been verified in the development sandbox because its Chromium runtime lacks NSS libraries. This is not a finished art or audio pass; real-device, audio, accessibility and balance playtesting remain. The simulator is not an optimal-play model. Browser storage can be unavailable. There is no backend, cross-device sync, account or save editing protection.
+Milestone 4, M5 content alpha, and subsequent accessibility hardening are in progress: browser E2E and Lighthouse have not yet been verified in the development sandbox because its Chromium runtime lacks NSS libraries. This is not a finished art or audio pass; real-device, audio, accessibility and balance playtesting remain. The simulator is not an optimal-play model. Browser storage can be unavailable. There is no backend, cross-device sync, account or save editing protection.

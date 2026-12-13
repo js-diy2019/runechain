@@ -11,13 +11,26 @@ export function detectViolations(s: RunState): string[] {
   if(s.collection.length<5) errors.push('deck below minimum');
   if(s.player.hp<0 || s.player.hp>s.player.maxHp) errors.push('invalid player HP');
   if(s.phase==='map' && legalMapNodes(s).length===0) errors.push('map has no legal next node');
-  if(!Number.isFinite(s.rngState)) errors.push('invalid rng');
+  if(!Number.isInteger(s.rngState)||s.rngState<0||s.rngState>0xffffffff) errors.push('invalid rng');
+  if(s.phase==='combat'&&s.enemies){
+    if(s.enemies.length<1||s.enemies.length>3) errors.push('invalid encounter size');
+    const ids=s.enemies.map(e=>e.instanceId);
+    if(ids.some(id=>!id)||new Set(ids).size!==ids.length)errors.push('invalid enemy identities');
+    if(s.enemies.some(e=>e.hp<=0||e.hp>e.maxHp||e.attack<0||e.burnStacks<0))errors.push('invalid living enemy stats');
+    if(!s.enemies.some(e=>e.instanceId===s.enemy.instanceId))errors.push('active enemy missing from encounter');
+  }
+  if(s.phase==='combat'){
+    const owned=new Set(s.collection.map(t=>t.id));
+    const piles=[...s.deck.map(t=>t.id),...s.hand.map(t=>t.id),...s.discard.map(t=>t.id),...s.chain.map(t=>t.tileId)];
+    if(owned.size!==s.collection.length||piles.some(id=>!owned.has(id))||new Set(piles).size!==piles.length||piles.length!==owned.size)errors.push('tile conservation failure');
+  }
   return errors;
 }
-export interface SimulationResult { state:RunState; rewards:Record<string,number>; relics:Record<string,number>; combatTurns:number; combats:number; violations:string[]; }
+export interface SimulationResult { state:RunState; rewards:Record<string,number>; relics:Record<string,number>; combatTurns:number; combats:number; violations:string[]; commands:GameCommand[]; }
 export function simulateRun(seed:string,difficulty=0):SimulationResult {
-  let state=createRun(seed,difficulty);const rewards:Record<string,number>={},relics:Record<string,number>={};let turns=0,combats=0;const violations:string[]=[];
+  let state=createRun(seed,difficulty);const rewards:Record<string,number>={},relics:Record<string,number>={};let turns=0,combats=0;const violations:string[]=[];const commands:GameCommand[]=[];
   function send(command:GameCommand) {
+    commands.push(command);
     const a=executeCommand(state,command,10), b=executeCommand(state,command,10);
     if(JSON.stringify(a)!==JSON.stringify(b)) violations.push('determinism mismatch');
     if(a.events.some(e=>e.type==='COMMAND_REJECTED')) violations.push(`rejected ${command.type}`);
@@ -31,9 +44,11 @@ export function simulateRun(seed:string,difficulty=0):SimulationResult {
       send({type:'CHOOSE_MAP_NODE',nodeId:nodes[0].id});
     } else if(state.phase==='combat') {
       let best:GameCommand|undefined, score=-Infinity;
-      for(const tile of state.hand) for(const end of getLegalEnds(state.chain,tile)) {
-        const command:GameCommand={type:'PLAY_TILE',tileId:tile.id,end}; const result=executeCommand(state,command,10);
-        const value=state.enemy.hp-result.state.enemy.hp+(result.events.some(e=>e.type==='REACTION')?0.5:0)+(result.state.phase==='defeat'?-10000:0);
+      for(const tile of state.hand) for(const end of getLegalEnds(state.chain,tile)) for(const target of state.enemies??[state.enemy]) {
+        const command:GameCommand={type:'PLAY_TILE',tileId:tile.id,end,...(target.instanceId?{targetId:target.instanceId}:{})};const result=executeCommand(state,command,10);
+        if(result.events.some(e=>e.type==='COMMAND_REJECTED'))continue;
+        const remaining=target.instanceId ? result.state.enemies?.find(e=>e.instanceId===target.instanceId)?.hp??0 : result.state.enemy.hp;
+        const value=target.hp-remaining+(result.events.some(e=>e.type==='REACTION')?0.5:0)+(result.state.phase==='defeat'?-10000:0);
         if(value>score){best=command;score=value;}
       }
       if(best) send(best);
@@ -56,7 +71,7 @@ export function simulateRun(seed:string,difficulty=0):SimulationResult {
     }
   }
   if(!['victory','defeat'].includes(state.phase)) violations.push('step limit exceeded');
-  return {state,rewards,relics,combatTurns:turns,combats,violations};
+  return {state,rewards,relics,combatTurns:turns,combats,violations,commands};
 }
 function main() {
   const count=Number(process.argv[2]??500);if(!Number.isInteger(count)||count<1){console.error('Usage: npm run simulate -- [positive run count]');process.exitCode=1;return;}
