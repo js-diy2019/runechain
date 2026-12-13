@@ -1,0 +1,4 @@
+import type { RunState } from '../../engine/types';
+export function EnemyPanel({ state }: { state: RunState }) {
+  return <div className="status-row"><section className="status"><span className="eyebrow">YOU</span><h2>{state.player.hp} <small>/ {state.player.maxHp} HP</small></h2><p>Block: <strong>{state.player.block}</strong></p></section><section className="status enemy"><span className="eyebrow">ENEMY · FIGHT {state.combatIndex + 1}</span><h2>{state.enemy.name}</h2><p><strong>{state.enemy.hp} / {state.enemy.maxHp} HP</strong> · Burn: {state.enemy.burnStacks}</p><p className="intent">Intent: Attacks for {state.enemy.attack}</p></section><section className="status"><span className="eyebrow">CURRENT TURN</span><h2>{state.turn}</h2><p>Draw {state.deck.length} · Discard {state.discard.length}</p></section></div>;
+}

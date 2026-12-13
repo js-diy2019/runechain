@@ -1,0 +1,27 @@
+import type { Element, End, RewardChoice } from "./types";
+
+export type GameEvent =
+  | { type: "RUN_STARTED"; seed: string }
+  | {
+      type: "COMBAT_STARTED";
+      enemyName: string;
+      enemyHp: number;
+      enemyAttack: number;
+      combatIndex: number;
+    }
+  | { type: "TILE_PLAYED"; tileId: string; end: End; damage: number; chainLength: number }
+  | { type: "REACTION"; element: Exclude<Element, "neutral"> }
+  | { type: "ENEMY_DAMAGED"; amount: number; source: string }
+  | { type: "PLAYER_DAMAGED"; amount: number; source: string }
+  | { type: "BLOCK_GAINED"; amount: number }
+  | { type: "BURN_APPLIED"; stacks: number }
+  | { type: "BURN_TICKED"; damage: number; remainingStacks: number }
+  | { type: "TILE_DRAWN"; count: number }
+  | { type: "TILE_DISCARDED"; tileId: string }
+  | { type: "ENEMY_ATTACKED"; attack: number; blocked: number; damage: number }
+  | { type: "TURN_ENDED"; turn: number }
+  | { type: "ENEMY_DIED"; enemyName: string }
+  | { type: "REWARD_OFFERED"; choices: RewardChoice[] }
+  | { type: "REWARD_CHOSEN"; rewardId: string; kind: RewardChoice["kind"] }
+  | { type: "PLAYER_DIED" }
+  | { type: "COMMAND_REJECTED"; command: string; reason: string };
