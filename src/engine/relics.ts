@@ -6,13 +6,13 @@ import type { Tile } from "./types";
  * modify a base value. The engine calls the apply* helpers at the relevant
  * moments instead of scattering `if (hasRelic(...))` checks through combat code.
  */
-export type RelicTrigger = "turn_start" | "enemy_kill" | "tile_play" | "chain_length" | "gold_gain" | "strength_gain" | "combat_start" | "reaction" | "relic_gain";
+export type RelicTrigger = "turn_start" | "enemy_kill" | "tile_play" | "chain_length" | "gold_gain" | "strength_gain" | "combat_start" | "reaction" | "relic_gain" | "engraved_play" | "first_tile";
 export type RelicAction = "block" | "heal" | "strength" | "gold";
 export interface RelicDef {
   id: string;
   name: string;
   description: string;
-  triggers?: Array<{ on: RelicTrigger; action: RelicAction; amount: number; threshold?: number }>;
+  triggers?: Array<{ on: RelicTrigger; action: RelicAction; amount: number; threshold?: number; min?: number }>;
   modifyFireReactionDamage?: (baseDamage: number) => number;
   modifyFrostBlock?: (baseBlock: number) => number;
   modifyTileDamage?: (tile: Tile, baseDamage: number) => number;
@@ -46,7 +46,14 @@ export const RELIC_DEFS: RelicDef[] = [
   {id:'strength-ring',name:'Strength Ring',description:'Gain 1 additional Strength whenever you gain Strength.',triggers:[{on:'strength_gain',action:'strength',amount:CONFIG.relicValues.strengthBonus}]},
   {id:'battle-banner',name:'Battle Banner',description:'Gain 1 Strength at the start of each combat.',triggers:[{on:'combat_start',action:'strength',amount:CONFIG.relicValues.startStrength}]},
   {id:'reaction-mint',name:'Reaction Mint',description:'Gain 2 gold on each elemental reaction.',triggers:[{on:'reaction',action:'gold',amount:CONFIG.relicValues.reactionGold}]},
-  {id:'relic-chalice',name:'Relic Chalice',description:'Heal 4 HP whenever you gain a relic.',triggers:[{on:'relic_gain',action:'heal',amount:CONFIG.relicValues.healOnGain}]}
+  {id:'relic-chalice',name:'Relic Chalice',description:'Heal 4 HP whenever you gain a relic.',triggers:[{on:'relic_gain',action:'heal',amount:CONFIG.relicValues.healOnGain}]},
+  {id:'opening-shield',name:'Opening Shield',description:'First tile each combat grants 3 Block.',triggers:[{on:'first_tile',action:'block',amount:CONFIG.newRelic.firstBlock}]},
+  {id:'engravers-coin',name:'Engraver’s Coin',description:'Gain 3 gold per engraved tile played.',triggers:[{on:'engraved_play',action:'gold',amount:CONFIG.newRelic.engravedGold}]},
+  {id:'wealth-ward',name:'Wealth Ward',description:'Gain 2 Block on gold gains while holding at least 100 gold.',triggers:[{on:'gold_gain',action:'block',amount:CONFIG.newRelic.richBlock,min:CONFIG.newRelic.richThreshold}]},
+  {id:'long-chain',name:'Long Chain',description:'Gain 1 Block when playing a tile at chain length 5 or more.',triggers:[{on:'chain_length',action:'block',amount:CONFIG.newRelic.longBlock,min:CONFIG.newRelic.longChain}]},
+  {id:'victors-mark',name:'Victor’s Mark',description:'Gain 1 Strength on each enemy kill.',triggers:[{on:'enemy_kill',action:'strength',amount:CONFIG.newRelic.killStrength}]},
+  {id:'morning-coin',name:'Morning Coin',description:'Gain 1 gold at the start of each turn.',triggers:[{on:'turn_start',action:'gold',amount:CONFIG.newRelic.turnGold}]}
+
 
 ];
 
@@ -82,5 +89,5 @@ export function applyTileDamageBonus(ownedRelicIds: string[], tile: Tile, baseDa
 }
 
 export function getTriggers(ids: string[], on: RelicTrigger, threshold?: number) {
-  return ownedDefs(ids).flatMap(def => (def.triggers ?? []).filter(t => t.on === on && (t.threshold === undefined || t.threshold === threshold)));
+  return ownedDefs(ids).flatMap(def => (def.triggers ?? []).filter(t => t.on === on && (t.threshold === undefined || t.threshold === threshold) && (t.min === undefined || (threshold !== undefined && threshold >= t.min))));
 }

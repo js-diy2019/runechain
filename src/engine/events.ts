@@ -10,7 +10,7 @@ export type GameEvent =
       combatIndex: number;
     }
   | { type: "TILE_PLAYED"; tileId: string; end: End; damage: number; chainLength: number }
-  | { type: "REACTION"; element: Exclude<Element, "neutral"> }
+  | { type: "REACTION"; element: Exclude<Element, "neutral">; damage?: number; burnApplied?: number; block?: number; drawn?: number; selfDamage?: number; totalDamage?: number; echoed?: boolean }
   | { type: "ENEMY_DAMAGED"; amount: number; source: string }
   | { type: "PLAYER_DAMAGED"; amount: number; source: string }
   | { type: "BLOCK_GAINED"; amount: number }
@@ -24,6 +24,9 @@ export type GameEvent =
   | { type: "REWARD_OFFERED"; choices: RewardChoice[] }
   | { type: "REWARD_CHOSEN"; rewardId: string; kind: RewardChoice["kind"] }
   | { type: "PLAYER_DIED" }
+  | { type: "TILE_ENGRAVED"; tileId: string; engravingId: string }
+  | { type: "ENEMY_HEALED"; amount: number }
+  | { type: "PLAYER_WEAKENED"; amount: number }
   | { type: "PHASE_CHANGE"; phase: number; intent: number }
   | { type: "MAP_NODE_CHOSEN"; nodeId: string; nodeType: string }
   | { type: "GOLD_GAINED"; amount: number }

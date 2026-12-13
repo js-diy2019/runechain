@@ -1,8 +1,9 @@
+import type { EngravingId } from "./engravings";
 import type { GameEvent } from "./events";
 
 export type Element = "fire" | "frost" | "arcane" | "void" | "neutral";
 export type End = "left" | "right";
-export type Phase = "map" | "combat" | "reward" | "relic_choice" | "shop" | "rest" | "treasure" | "victory" | "defeat";
+export type Phase = "engrave" | "map" | "combat" | "reward" | "relic_choice" | "shop" | "rest" | "treasure" | "victory" | "defeat";
 
 export interface TileHalf {
   pips: number; // 0–6
@@ -13,6 +14,7 @@ export interface Tile {
   id: string;
   a: TileHalf;
   b: TileHalf;
+  engraving?: EngravingId;
 }
 
 /** A tile as placed in the chain, after the engine's auto-orientation. */
@@ -20,11 +22,12 @@ export interface PlacedTile {
   tileId: string;
   left: TileHalf;
   right: TileHalf;
+  engraving?: EngravingId;
 }
 
 export interface RewardChoice {
   id: string;
-  kind: "tile" | "heal" | "relic";
+  kind: "tile" | "heal" | "relic" | "engrave";
   label: string;
   description: string;
   relicId?: string;
@@ -35,6 +38,7 @@ export interface PlayerState {
   maxHp: number;
   block: number;
   strength: number;
+  weakness?: number;
 }
 
 export interface EnemyState {
@@ -48,6 +52,8 @@ export interface EnemyState {
   phaseIndex?: number;
   intentIndex?: number;
   playerStrengthOnAttack?: number;
+  debuffOnAttack?: number;
+  healOnAttack?: number;
 }
 
 /**
@@ -55,7 +61,9 @@ export interface EnemyState {
  * (including the PRNG state) lives here, so a save is just JSON.stringify(state).
  */
 export interface RunState {
-  version: 2;
+  version: 3;
+  difficulty: number;
+  engravingChoices: EngravingId[];
   seed: string;
   rngState: number;
   nextTileId: number;
@@ -85,12 +93,13 @@ export interface RunState {
 }
 
 export type GameCommand =
-  | { type: "START_RUN"; seed: string }
+  | { type: "START_RUN"; seed: string; difficulty?: number }
   | { type: "PLAY_TILE"; tileId: string; end: End }
   | { type: "DISCARD_TILE"; tileId: string }
   | { type: "END_TURN" }
   | { type: "CHOOSE_REWARD"; rewardId: string }
-  | { type: "RESTART_RUN"; seed: string }
+  | { type: "RESTART_RUN"; seed: string; difficulty?: number }
+  | { type: "ENGRAVE_TILE"; tileId: string; engravingId: string }
   | { type: "CHOOSE_MAP_NODE"; nodeId: string }
   | { type: "BUY_SHOP_ITEM"; offerId: string; tileId?: string }
   | { type: "LEAVE_SHOP" }

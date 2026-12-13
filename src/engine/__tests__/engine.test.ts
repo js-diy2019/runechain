@@ -83,7 +83,7 @@ describe('combat', () => {
   it('wins, offers three rewards, and starts a stronger combat', () => {
     const s = reactionState('fire'); s.enemy.hp = 1;
     const a = play(s).state;
-    expect(a.phase).toBe('reward'); expect(a.rewardChoices).toHaveLength(3);
+    expect(a.phase).toBe('reward'); expect(a.rewardChoices).toHaveLength(4);
     const b = executeCommand(a, {type: 'CHOOSE_REWARD', rewardId: 'reward-tile'}).state;
     expect(b.phase).toBe('map');
     expect(b.collection).toHaveLength(13);
@@ -91,7 +91,7 @@ describe('combat', () => {
   it('offers an unavailable relic choice when all are owned', () => {
     const s = reactionState('fire'); s.enemy.hp = 1; s.relics = RELIC_DEFS.map(r => r.id);
     const a = play(s).state;
-    expect(a.rewardChoices.map(c => c.kind)).toEqual(['tile','heal','relic']);
+    expect(a.rewardChoices.map(c => c.kind)).toEqual(['tile','heal','relic','engrave']);
     expect(executeCommand(a,{type:'CHOOSE_REWARD',rewardId:'reward-relic'}).events[0].type).toBe('COMMAND_REJECTED');
   });
   it('player death is defeat, including simultaneous void death', () => {

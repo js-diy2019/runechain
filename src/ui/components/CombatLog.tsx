@@ -1,10 +1,11 @@
 import type { GameEvent } from '../../engine/events';
 function describe(e: GameEvent): string {
+  const icons={fire:'▲',frost:'■',arcane:'◆',void:'●'};
   switch(e.type) {
     case 'RUN_STARTED': return `Run started with seed ${e.seed}.`;
     case 'COMBAT_STARTED': return `${e.enemyName} appears (${e.enemyHp} HP, ${e.enemyAttack} attack).`;
     case 'TILE_PLAYED': return `Tile ${e.tileId} played ${e.end}; ${e.damage} tile damage (chain ${e.chainLength}).`;
-    case 'REACTION': return `${e.element} reaction!`;
+    case 'REACTION': return `${e.echoed?'Echo: ':''}${icons[e.element]} ${e.element} reaction: ${e.damage ?? 0} damage, ${e.burnApplied ?? 0} Burn, ${e.block ?? 0} Block, ${e.drawn ?? 0} drawn, ${e.selfDamage ?? 0} self-damage; placement total ${e.totalDamage ?? 0}.`;
     case 'ENEMY_DAMAGED': return e.source === 'tile' ? '' : `${e.source}: enemy takes ${e.amount} damage.`;
     case 'PLAYER_DAMAGED': return `${e.source}: you lose ${e.amount} HP.`;
     case 'BLOCK_GAINED': return `Gained ${e.amount} Block.`;
@@ -18,6 +19,9 @@ function describe(e: GameEvent): string {
     case 'REWARD_OFFERED': return 'Choose a reward.';
     case 'REWARD_CHOSEN': return `Selected ${e.kind} reward.`;
     case 'PLAYER_DIED': return 'You were defeated.';
+    case 'TILE_ENGRAVED': return `Engraved ${e.tileId} with ${e.engravingId}.`;
+    case 'ENEMY_HEALED': return `Enemy heals ${e.amount} HP.`;
+    case 'PLAYER_WEAKENED': return `You gain ${e.amount} Weakness for your next tile.`;
     case 'PHASE_CHANGE': return `Boss phase ${e.phase}: attacks for ${e.intent}.`;
     case 'MAP_NODE_CHOSEN': return `Entered ${e.nodeType}.`;
     case 'GOLD_GAINED': return `Gained ${e.amount} gold.`;
@@ -30,6 +34,6 @@ function describe(e: GameEvent): string {
   }
 }
 export function CombatLog({ events }: { events: GameEvent[] }) {
-  const lines = events.map(describe).filter(Boolean).slice(-12).reverse();
-  return <section className="log"><h2>Combat log</h2><ol aria-live="polite">{lines.map((line, i) => <li key={i}>{line}</li>)}</ol></section>;
+  const lines = events.map(describe).filter(Boolean).slice(-20).reverse();
+  return <section className="log"><details open><summary>Combat log (last 20 events)</summary><ol aria-live="polite">{lines.map((line, i) => <li key={i}>{line}</li>)}</ol></details></section>;
 }
