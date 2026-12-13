@@ -24,4 +24,12 @@ export type GameEvent =
   | { type: "REWARD_OFFERED"; choices: RewardChoice[] }
   | { type: "REWARD_CHOSEN"; rewardId: string; kind: RewardChoice["kind"] }
   | { type: "PLAYER_DIED" }
+  | { type: "PHASE_CHANGE"; phase: number; intent: number }
+  | { type: "MAP_NODE_CHOSEN"; nodeId: string; nodeType: string }
+  | { type: "GOLD_GAINED"; amount: number }
+  | { type: "RELIC_GAINED"; relicId: string }
+  | { type: "STRENGTH_GAINED"; amount: number }
+  | { type: "SHOP_PURCHASE"; offerId: string; price: number }
+  | { type: "NODE_COMPLETED"; nodeType: string }
+  | { type: "RUN_WON" }
   | { type: "COMMAND_REJECTED"; command: string; reason: string };

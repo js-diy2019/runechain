@@ -18,5 +18,5 @@ export function makeTile(
 /** A deterministic base run with selected fields overridden. */
 export function makeState(overrides: Partial<RunState> = {}): RunState {
   const base = createRun("test-seed");
-  return { ...base, ...overrides };
+  return { ...base, phase: "combat", currentNodeId: base.map[0].id, ...overrides };
 }

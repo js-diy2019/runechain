@@ -18,6 +18,14 @@ function describe(e: GameEvent): string {
     case 'REWARD_OFFERED': return 'Choose a reward.';
     case 'REWARD_CHOSEN': return `Selected ${e.kind} reward.`;
     case 'PLAYER_DIED': return 'You were defeated.';
+    case 'PHASE_CHANGE': return `Boss phase ${e.phase}: attacks for ${e.intent}.`;
+    case 'MAP_NODE_CHOSEN': return `Entered ${e.nodeType}.`;
+    case 'GOLD_GAINED': return `Gained ${e.amount} gold.`;
+    case 'RELIC_GAINED': return `Gained relic ${e.relicId}.`;
+    case 'STRENGTH_GAINED': return `Gained ${e.amount} Strength.`;
+    case 'SHOP_PURCHASE': return `Purchased ${e.offerId} for ${e.price} gold.`;
+    case 'NODE_COMPLETED': return `Completed ${e.nodeType}.`;
+    case 'RUN_WON': return 'Run victory!';
     case 'COMMAND_REJECTED': return e.reason;
   }
 }

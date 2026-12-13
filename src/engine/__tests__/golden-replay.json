@@ -1,0 +1,529 @@
+{
+  "seed": "golden-1",
+  "commands": [
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f1-c0-r2"
+    },
+    {
+      "type": "CHOOSE_TREASURE",
+      "relicId": "guard-stone"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f1-c1-r1"
+    },
+    {
+      "type": "CHOOSE_TREASURE",
+      "relicId": "tile-ward"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f1-c2-r0"
+    },
+    {
+      "type": "REST_ACTION",
+      "action": "heal"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f1-c3-r0"
+    },
+    {
+      "type": "REST_ACTION",
+      "action": "heal"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f1-c4-r0"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-7",
+      "end": "left"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-6"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-2"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-8"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-1"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-9"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-5",
+      "end": "left"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f1-boss"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-1",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-8",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-2",
+      "end": "left"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-11"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-5",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-3",
+      "end": "right"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-4"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "left"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_TREASURE",
+      "relicId": "relic-chalice"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f2-c0-r0"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-4",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-6",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "left"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-7"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-2",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-11",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-3",
+      "end": "left"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f2-c1-r0"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-5",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-11",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-6",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-3",
+      "end": "right"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f2-c2-r0"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-5",
+      "end": "left"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-10"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-7",
+      "end": "left"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-6"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-8"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-2"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-3",
+      "end": "right"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f2-c3-r0"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-7",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-1",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-8",
+      "end": "left"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f2-c4-r0"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-5",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-9",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-1",
+      "end": "left"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f2-boss"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-5",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-7",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-3",
+      "end": "right"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-4"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-6"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-2",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-11",
+      "end": "right"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-heal"
+    },
+    {
+      "type": "CHOOSE_TREASURE",
+      "relicId": "chain-forge"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f3-c0-r0"
+    },
+    {
+      "type": "BUY_SHOP_ITEM",
+      "offerId": "shop-relic"
+    },
+    {
+      "type": "LEAVE_SHOP"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f3-c1-r1"
+    },
+    {
+      "type": "REST_ACTION",
+      "action": "heal"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f3-c2-r0"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f3-c3-r1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-6",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-1",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-11",
+      "end": "left"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-2"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-4",
+      "end": "left"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-tile"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f3-c4-r2"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-13",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-8",
+      "end": "right"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-tile"
+    },
+    {
+      "type": "CHOOSE_MAP_NODE",
+      "nodeId": "f3-boss"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-14",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-9",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-11",
+      "end": "left"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-1",
+      "end": "right"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-5"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "left"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-8",
+      "end": "right"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-13",
+      "end": "right"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-tile"
+    }
+  ]
+}

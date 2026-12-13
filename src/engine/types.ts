@@ -2,7 +2,7 @@ import type { GameEvent } from "./events";
 
 export type Element = "fire" | "frost" | "arcane" | "void" | "neutral";
 export type End = "left" | "right";
-export type Phase = "combat" | "reward" | "defeat";
+export type Phase = "map" | "combat" | "reward" | "relic_choice" | "shop" | "rest" | "treasure" | "victory" | "defeat";
 
 export interface TileHalf {
   pips: number; // 0–6
@@ -34,6 +34,7 @@ export interface PlayerState {
   hp: number;
   maxHp: number;
   block: number;
+  strength: number;
 }
 
 export interface EnemyState {
@@ -42,6 +43,11 @@ export interface EnemyState {
   maxHp: number;
   attack: number;
   burnStacks: number;
+  definitionId?: string;
+  kind?: "battle" | "elite" | "boss";
+  phaseIndex?: number;
+  intentIndex?: number;
+  playerStrengthOnAttack?: number;
 }
 
 /**
@@ -49,7 +55,7 @@ export interface EnemyState {
  * (including the PRNG state) lives here, so a save is just JSON.stringify(state).
  */
 export interface RunState {
-  version: 1;
+  version: 2;
   seed: string;
   rngState: number;
   nextTileId: number;
@@ -66,6 +72,15 @@ export interface RunState {
   relics: string[]; // owned relic ids
   rewardChoices: RewardChoice[]; // populated while phase === "reward"
   discardedThisTurn: boolean;
+  floor: number;
+  floorsCleared: number;
+  gold: number;
+  goldEarned: number;
+  enemiesKilled: number;
+  map: MapNode[];
+  currentNodeId: string | null;
+  relicChoices: string[];
+  shopOffers: ShopOffer[];
   log: GameEvent[]; // capped event history, so the log survives a reload
 }
 
@@ -75,4 +90,13 @@ export type GameCommand =
   | { type: "DISCARD_TILE"; tileId: string }
   | { type: "END_TURN" }
   | { type: "CHOOSE_REWARD"; rewardId: string }
-  | { type: "RESTART_RUN"; seed: string };
+  | { type: "RESTART_RUN"; seed: string }
+  | { type: "CHOOSE_MAP_NODE"; nodeId: string }
+  | { type: "BUY_SHOP_ITEM"; offerId: string; tileId?: string }
+  | { type: "LEAVE_SHOP" }
+  | { type: "REST_ACTION"; action: "heal" | "remove_tile"; tileId?: string }
+  | { type: "CHOOSE_TREASURE"; relicId: string };
+
+export type NodeType = "battle" | "elite" | "shop" | "rest" | "treasure" | "boss";
+export interface MapNode { id: string; floor: number; column: number; row: number; type: NodeType; next: string[]; }
+export interface ShopOffer { id: string; kind: "tile" | "relic" | "remove" | "heal"; price: number; purchased: boolean; relicId?: string; }

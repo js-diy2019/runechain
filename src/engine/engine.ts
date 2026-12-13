@@ -7,8 +7,11 @@ import {
   applyFrostBlockBonus,
   applyTileDamageBonus,
   RELIC_DEFS,
+  getTriggers,
+  type RelicTrigger,
 } from "./relics";
-import { createEnemy } from "./enemies";
+import { createEnemy, ENEMY_DEFS, makeEnemy, updateIntent } from "./enemies";
+import { generateMap, legalMapNodes } from "./map";
 import type { GameEvent } from "./events";
 import type {
   Element,
@@ -59,13 +62,15 @@ export function createRun(seed: string): RunState {
   }
 
   const enemy = createEnemy(0);
+  const generatedMap = generateMap(rngState, 1);
+  rngState = generatedMap.rngState;
   return {
-    version: 1,
+    version: 2,
     seed,
     rngState,
     nextTileId,
-    phase: "combat",
-    player: { hp: CONFIG.playerMaxHp, maxHp: CONFIG.playerMaxHp, block: 0 },
+    phase: "map",
+    player: { hp: CONFIG.playerMaxHp, maxHp: CONFIG.playerMaxHp, block: 0, strength: 0 },
     enemy: {
       name: enemy.name,
       hp: enemy.hp,
@@ -83,6 +88,8 @@ export function createRun(seed: string): RunState {
     relics: [],
     rewardChoices: [],
     discardedThisTurn: false,
+    floor: 1, floorsCleared: 0, gold: 0, goldEarned: 0, enemiesKilled: 0,
+    map: generatedMap.map, currentNodeId: null, relicChoices: [], shopOffers: [],
     log: [],
   };
 }
@@ -104,6 +111,7 @@ export function executeCommand(state: RunState, command: GameCommand): CommandRe
         combatIndex: 0,
       },
     ];
+    events.pop(); // A new run begins on the map.
     fresh.log = [...events];
     return { state: fresh, events };
   }
@@ -121,6 +129,14 @@ export function executeCommand(state: RunState, command: GameCommand): CommandRe
     case "END_TURN":
       endTurn(next, events);
       break;
+    case "CHOOSE_MAP_NODE": chooseMapNode(next, command.nodeId, events); break;
+    case "BUY_SHOP_ITEM": buyShopItem(next, command.offerId, command.tileId, events); break;
+    case "LEAVE_SHOP":
+      if (next.phase !== "shop") reject(events, command.type, "Not in a shop.");
+      else completeNode(next, events);
+      break;
+    case "REST_ACTION": restAction(next, command.action, command.tileId, events); break;
+    case "CHOOSE_TREASURE": chooseTreasure(next, command.relicId, events); break;
     case "CHOOSE_REWARD":
       chooseReward(next, command.rewardId, events);
       break;
@@ -166,7 +182,7 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
   state.chain = placeTile(state.chain, placed, end);
 
   // Damage = sum of pips + chain length after placement (relic modifiers apply).
-  let damage = tile.a.pips + tile.b.pips + state.chain.length;
+  let damage = tile.a.pips + tile.b.pips + state.chain.length + state.player.strength;
   damage = applyTileDamageBonus(state.relics, tile, damage);
   state.enemy.hp -= damage;
   events.push({
@@ -177,6 +193,9 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
     chainLength: state.chain.length,
   });
   events.push({ type: "ENEMY_DAMAGED", amount: damage, source: "tile" });
+
+  trigger(state, "tile_play", events);
+  trigger(state, "chain_length", events, state.chain.length);
 
   // Element reaction: the touching halves share a non-neutral element.
   // The first tile of a combat never triggers a reaction.
@@ -189,6 +208,7 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
     resolveReaction(state, touchingChainHalf.element, events);
   }
 
+  checkBossPhase(state, events);
   resolveCombatEnd(state, events);
 }
 
@@ -198,6 +218,7 @@ function resolveReaction(
   events: GameEvent[],
 ): void {
   events.push({ type: "REACTION", element });
+  trigger(state, "reaction", events);
   switch (element) {
     case "fire": {
       const damage = applyFireReactionBonus(state.relics, CONFIG.fireReactionDamage);
@@ -272,6 +293,7 @@ function endTurn(state: RunState, events: GameEvent[]): void {
       damage,
       remainingStacks: state.enemy.burnStacks,
     });
+    checkBossPhase(state, events);
     if (state.enemy.hp <= 0) {
       // The enemy died to Burn: it does not get to attack.
       resolveCombatEnd(state, events);
@@ -290,7 +312,11 @@ function endTurn(state: RunState, events: GameEvent[]): void {
     resolveCombatEnd(state, events);
     return;
   }
+  const gift = ENEMY_DEFS.find(d => d.id === state.enemy.definitionId)?.playerStrengthOnAttack;
+  if (gift) gainStrength(state, gift, events);
 
+  state.enemy.intentIndex = (state.enemy.intentIndex ?? 0) + 1;
+  updateIntent(state.enemy, state.floor);
   // 3. New turn: counter +1, draw back up to hand size.
   state.turn += 1;
   events.push({ type: "TURN_ENDED", turn: state.turn });
@@ -299,6 +325,7 @@ function endTurn(state: RunState, events: GameEvent[]): void {
     drawTiles(state, toDraw, events);
   }
   state.discardedThisTurn = false;
+  trigger(state, "turn_start", events);
 }
 
 function chooseReward(state: RunState, rewardId: string, events: GameEvent[]): void {
@@ -329,43 +356,16 @@ function chooseReward(state: RunState, rewardId: string, events: GameEvent[]): v
     );
   } else if (choice.kind === "relic" && choice.relicId) {
     if (!state.relics.includes(choice.relicId)) {
-      state.relics.push(choice.relicId);
+      gainRelic(state, choice.relicId, events);
     }
   }
 
   events.push({ type: "REWARD_CHOSEN", rewardId, kind: choice.kind });
-  startNextCombat(state, events);
-}
-
-function startNextCombat(state: RunState, events: GameEvent[]): void {
-  state.combatIndex += 1;
-  const enemy = createEnemy(state.combatIndex);
-  state.enemy = {
-    name: enemy.name,
-    hp: enemy.hp,
-    maxHp: enemy.maxHp,
-    attack: enemy.attack,
-    burnStacks: 0,
-  };
-  state.player.block = 0;
-  state.turn = 1;
-  state.chain = [];
-  state.discard = [];
-  const shuffled = shuffle(state.rngState, state.collection);
-  state.rngState = shuffled.state;
-  state.deck = [...shuffled.items];
-  state.hand = [];
-  state.rewardChoices = [];
-  state.discardedThisTurn = false;
-  state.phase = "combat";
-  drawTiles(state, CONFIG.handSize, events);
-  events.push({
-    type: "COMBAT_STARTED",
-    enemyName: enemy.name,
-    enemyHp: enemy.hp,
-    enemyAttack: enemy.attack,
-    combatIndex: state.combatIndex,
-  });
+  if (state.enemy.kind === "elite" || state.enemy.kind === "boss") {
+    state.relicChoices = pickRelics(state, 2);
+    if (state.relicChoices.length) { state.phase = "relic_choice"; return; }
+  }
+  completeNode(state, events);
 }
 
 function resolveCombatEnd(state: RunState, events: GameEvent[]): void {
@@ -378,6 +378,11 @@ function resolveCombatEnd(state: RunState, events: GameEvent[]): void {
   }
   if (state.enemy.hp <= 0) {
     state.phase = "reward";
+    state.enemiesKilled += 1;
+    trigger(state, "enemy_kill", events);
+    const kind = state.enemy.kind ?? "battle";
+    gainGold(state, kind === "boss" ? CONFIG.bossGold : kind === "elite" ? CONFIG.eliteGold : CONFIG.battleGold + CONFIG.battleGoldScaling * state.combatIndex, events);
+    state.combatIndex += 1;
     events.push({ type: "ENEMY_DIED", enemyName: state.enemy.name });
     generateRewards(state, events);
   }
@@ -448,4 +453,94 @@ function drawTiles(state: RunState, count: number, events: GameEvent[]): void {
   if (drawn > 0) {
     events.push({ type: "TILE_DRAWN", count: drawn });
   }
+}
+
+// Relic actions use a small trigger/action vocabulary. Secondary gold/strength
+// bonuses fire once per gain, not recursively on their own bonus.
+function trigger(s: RunState, on: RelicTrigger, events: GameEvent[], threshold?: number) {
+  for (const effect of getTriggers(s.relics, on, threshold)) {
+    switch (effect.action) {
+      case 'block': s.player.block += effect.amount; events.push({type:'BLOCK_GAINED',amount:effect.amount}); break;
+      case 'heal': s.player.hp = Math.min(s.player.maxHp, s.player.hp + effect.amount); break;
+      case 'gold': gainGold(s,effect.amount,events,on !== 'gold_gain'); break;
+      case 'strength': gainStrength(s,effect.amount,events,on !== 'strength_gain'); break;
+    }
+  }
+}
+function gainGold(s: RunState, amount: number, events: GameEvent[], apply = true) {
+  s.gold += amount; s.goldEarned += amount; events.push({type:'GOLD_GAINED',amount});
+  if (apply) trigger(s,'gold_gain',events);
+}
+function gainStrength(s: RunState, amount: number, events: GameEvent[], apply = true) {
+  s.player.strength += amount; events.push({type:'STRENGTH_GAINED',amount});
+  if (apply) trigger(s,'strength_gain',events);
+}
+function gainRelic(s: RunState, id: string, events: GameEvent[]) {
+  if (!s.relics.includes(id)) { s.relics.push(id); events.push({type:'RELIC_GAINED',relicId:id}); trigger(s,'relic_gain',events); }
+}
+function pickRelics(s: RunState, count: number): string[] {
+  const unowned = RELIC_DEFS.filter(r=>!s.relics.includes(r.id)).map(r=>r.id);
+  const pick = shuffle(s.rngState, unowned); s.rngState = pick.state;
+  return pick.items.slice(0,count);
+}
+function checkBossPhase(s: RunState, events: GameEvent[]) {
+  if (s.enemy.kind === 'boss' && (s.enemy.phaseIndex ?? 0) === 0 && s.enemy.hp <= s.enemy.maxHp * CONFIG.phaseThreshold) {
+    s.enemy.phaseIndex = 1; s.enemy.intentIndex = 0; updateIntent(s.enemy,s.floor);
+    events.push({type:'PHASE_CHANGE',phase:2,intent:s.enemy.attack});
+  }
+}
+function chooseMapNode(s: RunState, nodeId: string, events: GameEvent[]) {
+  const node = legalMapNodes(s).find(n=>n.id===nodeId);
+  if (!node) { reject(events,'CHOOSE_MAP_NODE','That node is not reachable.'); return; }
+  s.currentNodeId=node.id;
+  events.push({type:'MAP_NODE_CHOSEN',nodeId,nodeType:node.type});
+  if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
+    const defs = ENEMY_DEFS.filter(d=>d.kind===node.type && d.floors.includes(s.floor));
+    const pick = nextInt(s.rngState,0,defs.length-1); s.rngState=pick.state;
+    s.enemy=makeEnemy(defs[pick.value],s.floor);
+    s.player.block=0; s.turn=1; s.chain=[]; s.discard=[]; s.hand=[]; s.discardedThisTurn=false;
+    const shuffled=shuffle(s.rngState,s.collection); s.rngState=shuffled.state; s.deck=shuffled.items;
+    s.phase='combat'; drawTiles(s,CONFIG.handSize,events);
+    trigger(s,'combat_start',events); trigger(s,'turn_start',events);
+    events.push({type:'COMBAT_STARTED',enemyName:s.enemy.name,enemyHp:s.enemy.hp,enemyAttack:s.enemy.attack,combatIndex:s.combatIndex});
+  } else if (node.type === 'shop') {
+    s.phase='shop'; const relic = pickRelics(s,1)[0];
+    s.shopOffers = (['tile','relic','remove','heal'] as const).map(kind=>({id:`shop-${kind}`,kind,price:CONFIG.shopPrices[kind],purchased:false,...(kind === 'relic' && relic ? {relicId:relic} : {})}));
+  } else if (node.type === 'rest') { s.phase='rest'; }
+  else { s.relicChoices=pickRelics(s,2); if (s.relicChoices.length) s.phase='treasure'; else completeNode(s,events); }
+}
+function removeTile(s: RunState, tileId?: string): boolean {
+  if (s.collection.length <= CONFIG.minDeckSize || !tileId) return false;
+  const index=s.collection.findIndex(t=>t.id===tileId); if (index<0) return false;
+  s.collection.splice(index,1); return true;
+}
+function buyShopItem(s: RunState, offerId: string, tileId: string | undefined, events: GameEvent[]) {
+  const offer=s.shopOffers.find(o=>o.id===offerId);
+  if (s.phase!=='shop' || !offer || offer.purchased || s.gold < offer.price || (offer.kind==='relic' && (!offer.relicId || s.relics.includes(offer.relicId)))) { reject(events,'BUY_SHOP_ITEM','Offer unavailable or insufficient gold.'); return; }
+  if (offer.kind==='remove' && !removeTile(s,tileId)) { reject(events,'BUY_SHOP_ITEM','Choose an owned tile; at least five must remain.'); return; }
+  s.gold-=offer.price; offer.purchased=true;
+  if (offer.kind==='tile') { const g=generateTile(s.rngState,`tile-${s.nextTileId++}`); s.rngState=g.state; s.collection.push(g.tile); }
+  if (offer.kind==='relic' && offer.relicId) gainRelic(s,offer.relicId,events);
+  if (offer.kind==='heal') s.player.hp=Math.min(s.player.maxHp,s.player.hp+CONFIG.shopHeal);
+  events.push({type:'SHOP_PURCHASE',offerId,price:offer.price});
+}
+function restAction(s: RunState, action: 'heal' | 'remove_tile', tileId: string | undefined, events: GameEvent[]) {
+  if (s.phase!=='rest' || (action !== 'heal' && action !== 'remove_tile')) {reject(events,'REST_ACTION','Invalid rest action.');return;}
+  if (action==='remove_tile' && !removeTile(s,tileId)) {reject(events,'REST_ACTION','Choose an owned tile; at least five must remain.');return;}
+  if (action==='heal') s.player.hp=Math.min(s.player.maxHp,s.player.hp+Math.floor(s.player.maxHp*CONFIG.restHealFraction));
+  completeNode(s,events);
+}
+function chooseTreasure(s: RunState, relicId: string, events: GameEvent[]) {
+  if ((s.phase!=='treasure' && s.phase!=='relic_choice') || !s.relicChoices.includes(relicId) || s.relics.includes(relicId)) { reject(events,'CHOOSE_TREASURE','Relic not offered.'); return; }
+  gainRelic(s,relicId,events); s.relicChoices=[]; completeNode(s,events);
+}
+function completeNode(s: RunState, events: GameEvent[]) {
+  const node=s.map.find(n=>n.id===s.currentNodeId);
+  events.push({type:'NODE_COMPLETED',nodeType:node?.type ?? 'battle'});
+  if (node?.type==='boss') {
+    s.player.hp=Math.min(s.player.maxHp,s.player.hp+Math.floor(s.player.maxHp*CONFIG.bossHealFraction)); s.floorsCleared++;
+    if (s.floor===CONFIG.floors) {s.phase='victory';events.push({type:'RUN_WON'});return;}
+    s.floor++; const map=generateMap(s.rngState,s.floor);s.rngState=map.rngState;s.map=map.map;s.currentNodeId=null;
+  }
+  s.phase='map';
 }
