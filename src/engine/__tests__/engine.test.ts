@@ -5,6 +5,7 @@ import { nextFloat } from '../rng';
 import { createHash } from 'node:crypto';
 import type { Element, GameCommand, RunState } from '../types';
 import { makeState, makeTile } from './helpers';
+import { RELIC_DEFS } from '../relics';
 
 function reactionState(element: Element): RunState {
   const previous = makeTile('previous', 1, 'neutral', 3, element);
@@ -62,7 +63,7 @@ describe('combat', () => {
     expect(r.state.player.hp).toBe(48); expect(r.state.player.block).toBe(0);
   });
   it('discards only once per turn, then resets', () => {
-    const s = createRun('discard');
+    const s = makeState();
     const a = executeCommand(s, {type: 'DISCARD_TILE', tileId: s.hand[0].id});
     expect(a.state.hand).toHaveLength(5);
     const b = executeCommand(a.state, {type: 'DISCARD_TILE', tileId: a.state.hand[0].id});
@@ -71,7 +72,7 @@ describe('combat', () => {
     expect(executeCommand(c, {type: 'DISCARD_TILE', tileId: c.hand[0].id}).events[0].type).toBe('TILE_DISCARDED');
   });
   it('rejects unknown or already played tiles and illegal ends without mutation', () => {
-    const s = createRun('hand'); const id = s.hand[0].id;
+    const s = makeState(); const id = s.hand[0].id;
     expect(executeCommand(s, {type:'PLAY_TILE',tileId:'missing',end:'left'}).state).toBe(s);
     const a = executeCommand(s, {type:'PLAY_TILE',tileId:id,end:'left'}).state;
     expect(executeCommand(a, {type:'PLAY_TILE',tileId:id,end:'right'}).state).toBe(a);
@@ -84,11 +85,11 @@ describe('combat', () => {
     const a = play(s).state;
     expect(a.phase).toBe('reward'); expect(a.rewardChoices).toHaveLength(3);
     const b = executeCommand(a, {type: 'CHOOSE_REWARD', rewardId: 'reward-tile'}).state;
-    expect(b.phase).toBe('combat'); expect(b.enemy.maxHp).toBe(45); expect(b.enemy.attack).toBe(7);
-    expect(b.collection).toHaveLength(13); expect(b.chain).toHaveLength(0);
+    expect(b.phase).toBe('map');
+    expect(b.collection).toHaveLength(13);
   });
   it('offers an unavailable relic choice when all are owned', () => {
-    const s = reactionState('fire'); s.enemy.hp = 1; s.relics = ['cinder-crown','frost-heart','heavy-pips'];
+    const s = reactionState('fire'); s.enemy.hp = 1; s.relics = RELIC_DEFS.map(r => r.id);
     const a = play(s).state;
     expect(a.rewardChoices.map(c => c.kind)).toEqual(['tile','heal','relic']);
     expect(executeCommand(a,{type:'CHOOSE_REWARD',rewardId:'reward-relic'}).events[0].type).toBe('COMMAND_REJECTED');
@@ -98,7 +99,7 @@ describe('combat', () => {
     const a = play(s).state; expect(a.phase).toBe('defeat');
     const b = reactionState('fire'); b.player.hp = 1;
     expect(executeCommand(b, {type: 'END_TURN'}).state.phase).toBe('defeat');
-    expect(executeCommand(a, {type: 'RESTART_RUN',seed:'new'}).state.phase).toBe('combat');
+    expect(executeCommand(a, {type: 'RESTART_RUN',seed:'new'}).state.phase).toBe('map');
   });
 });
 
@@ -123,7 +124,7 @@ describe('determinism', () => {
 
 describe('end-to-end run flow', () => {
   it('plays a seeded victory, reloads the reward, fights a stronger enemy, loses, and restarts', () => {
-    let s = createRun('milestone-1');
+    let s: RunState = { ...createRun('milestone-1'), phase: 'combat' };
     for (let turn = 0; turn < 12 && s.phase === 'combat'; turn++) {
       // Play all currently legal tiles. The engine, not the test, decides orientation.
       let madePlay = true;
@@ -143,10 +144,11 @@ describe('end-to-end run flow', () => {
     const loaded = deserializeState(serializeState(s));
     expect(loaded).toEqual(s);
     s = executeCommand(loaded!, {type:'CHOOSE_REWARD', rewardId:'reward-heal'}).state;
-    expect(s.enemy.maxHp).toBe(45); expect(s.enemy.attack).toBe(7);
+    expect(s.phase).toBe('map');
+    s.phase = 'combat';
     while (s.phase === 'combat') s = executeCommand(s, {type:'END_TURN'}).state;
     expect(s.phase).toBe('defeat');
     s = executeCommand(s, {type:'RESTART_RUN', seed:'milestone-1'}).state;
-    expect(s.phase).toBe('combat'); expect(s.enemy.maxHp).toBe(35); expect(s.player.hp).toBe(50);
+    expect(s.phase).toBe('map'); expect(s.player.hp).toBe(50);
   });
 });

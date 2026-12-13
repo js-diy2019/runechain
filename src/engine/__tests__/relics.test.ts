@@ -8,12 +8,9 @@ import {
 import { makeTile } from "./helpers";
 
 describe("relics", () => {
-  it("defines exactly 3 relics", () => {
-    expect(RELIC_DEFS.map((r) => r.id).sort()).toEqual([
-      "cinder-crown",
-      "frost-heart",
-      "heavy-pips",
-    ]);
+  it("keeps the original three relics among twelve", () => {
+    expect(RELIC_DEFS).toHaveLength(12);
+    expect(RELIC_DEFS.map(r=>r.id)).toEqual(expect.arrayContaining(["cinder-crown", "frost-heart", "heavy-pips"]));
   });
 
   it("cinder-crown adds +3 fire reaction damage", () => {

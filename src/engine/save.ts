@@ -1,8 +1,10 @@
 import type { RunState } from './types';
+import { generateMap } from './map';
 
 // Storage belongs to the UI; the engine only serializes plain data.
-export const SAVE_KEY = 'runechain.save.v1';
-export const SAVE_VERSION = 1;
+export const SAVE_KEY = 'runechain.save.v2';
+export const LEGACY_SAVE_KEY = 'runechain.save.v1';
+export const SAVE_VERSION = 2;
 export function serializeState(state: RunState): string { return JSON.stringify(state); }
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -28,7 +30,7 @@ export function deserializeState(json: string): RunState | null {
   if (!object(s) || s.version !== SAVE_VERSION || typeof s.seed !== 'string' ||
     !integer(s.rngState) || s.rngState < 0 || s.rngState > 0xffffffff ||
     !integer(s.nextTileId) || !integer(s.combatIndex) || !integer(s.turn) ||
-    typeof s.phase !== 'string' || !['combat','reward','defeat'].includes(s.phase) ||
+    typeof s.phase !== 'string' || !['map','combat','reward','relic_choice','shop','rest','treasure','victory','defeat'].includes(s.phase) ||
     typeof s.discardedThisTurn !== 'boolean' ||
     !object(s.player) || !number(s.player.hp) || !number(s.player.maxHp) || !number(s.player.block) ||
     !object(s.enemy) || typeof s.enemy.name !== 'string' || !number(s.enemy.hp) || !number(s.enemy.maxHp) || !number(s.enemy.attack) || !number(s.enemy.burnStacks) ||
@@ -38,5 +40,24 @@ export function deserializeState(json: string): RunState | null {
     !Array.isArray(s.relics) || !s.relics.every(id => typeof id === 'string') ||
     !Array.isArray(s.rewardChoices) || !s.rewardChoices.every(choice) ||
     !Array.isArray(s.log) || !s.log.every(event => object(event) && typeof event.type === 'string')) return null;
+  if (!integer(s.floor) || s.floor < 1 || s.floor > 3 || !integer(s.floorsCleared) || !integer(s.gold) || s.gold < 0 || !integer(s.goldEarned) || !integer(s.enemiesKilled) || !number((s.player as Record<string, unknown>).strength) ||
+      !Array.isArray(s.map) || !s.map.every(n => object(n) && typeof n.id === 'string' && integer(n.floor) && integer(n.row) && integer(n.column) && typeof n.type === 'string' && Array.isArray(n.next) && n.next.every((id: unknown) => typeof id === 'string')) ||
+      !(s.currentNodeId === null || typeof s.currentNodeId === 'string') || !Array.isArray(s.relicChoices) || !s.relicChoices.every(id => typeof id === 'string') ||
+      !Array.isArray(s.shopOffers) || !s.shopOffers.every(o => object(o) && typeof o.id === 'string' && typeof o.kind === 'string' && number(o.price) && typeof o.purchased === 'boolean')) return null;
   return s as unknown as RunState;
+}
+
+/** Migrate an authentic v1 save, preserving combat and seeded RNG progression. */
+export function migrateV1(json: string): RunState {
+  const old: unknown = JSON.parse(json);
+  if (!object(old) || old.version !== 1 || !integer(old.rngState) || typeof old.seed !== 'string' || !object(old.player) || !Array.isArray(old.collection)) throw new Error('Invalid v1 save');
+  const generated = generateMap(old.rngState, 1);
+  generated.map[0].type = 'battle';
+  const candidate = { ...old, version: 2, rngState: generated.rngState,
+    player: { ...old.player, strength: 0 }, floor: 1, floorsCleared: 0, gold: 0, goldEarned: 0,
+    enemiesKilled: integer(old.combatIndex) ? old.combatIndex : 0, map: generated.map,
+    currentNodeId: generated.map[0].id, relicChoices: [], shopOffers: [] };
+  const state = deserializeState(JSON.stringify(candidate));
+  if (!state) throw new Error('Invalid v1 save');
+  return state;
 }
