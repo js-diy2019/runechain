@@ -1,4 +1,4 @@
-# Runechain — Milestone 3
+# Runechain — Milestone 4 in progress
 
 A browser-only seeded roguelike domino-chain deckbuilder. Choose a path through three floors, upgrade tiles, collect relics, and defeat the bosses. No account or backend is needed.
 
@@ -10,6 +10,8 @@ Requires Node.js 22.12–22.x, 24.x, or 26+ and npm.
 npm install
 npm run dev
 npm test
+npx playwright install chromium  # install a browser and system dependencies first
+npm run test:e2e
 npm run build
 npm run simulate             # 500 seeded bot runs
 npm run simulate -- 2000     # override run count
@@ -19,11 +21,11 @@ Open the Vite URL. `npm run preview` serves a production build. The headless sim
 
 ## Controls and screens
 
-- Enter a seed, choose an unlocked Ascension, and start; Continue resumes the local run. History displays the latest 50 runs; its **Use seed** button fills the start screen. Copy seed uses the clipboard and falls back to a selectable field. Settings includes large text and reduced motion.
+- Enter a seed, choose an unlocked Ascension, and start; Continue resumes the local run. History displays the latest 50 runs; its **Use seed** button fills the start screen. Copy seed uses the clipboard and falls back to a selectable field. Settings includes large text, reduced motion, animation speed, music and SFX levels, and mute. Learn to play opens a scripted, isolated tutorial; it can be skipped or replayed. Skip animations flushes the presentation queue.
 - Choose a highlighted map node. Its `→` row labels list its connections. B = battle, E = elite, S = shop, R = rest, T = treasure; the last node is a boss.
 - Click a tile then a highlighted chain end. Alternatively, use **Tab/Shift+Tab** to navigate, **Enter/Space** to activate, **Left/Right arrows** within the hand or chain ends, **E** to end turn and **D** to discard a selected tile. The engine orients tiles. The chain scrolls internally.
 - Deck opens the collection; shop/rest removal opens it in removal mode. The engraving reward opens a tile selector, followed by two seeded engraving options. Expand the rules/engraving guides, relics and node descriptions for click/tap explanations; element names and shapes accompany color. The combat log expands and scrolls through the last 20 events.
-- Saves use `runechain.save.v3`; existing v1 or v2 saves are migrated. Invalid saves are cleared with a visible warning. Settings (`runechain.settings.v1`), history (`runechain.history.v1`), and the small duration/session record (`runechain.session.v1`) are separate from the run. Browser storage is origin/device specific and may be unavailable or cleared.
+- Saves use `runechain.save.v3`; existing v1 or v2 saves are migrated. Invalid saves are cleared with a visible warning. Settings (`runechain.settings.v2`, migrated from v1), history (`runechain.history.v1`), and the small duration/session record (`runechain.session.v1`) are separate from the run. Browser storage is origin/device specific and may be unavailable or cleared.
 
 ## Rules
 
@@ -37,10 +39,11 @@ Open the Vite URL. `npm run preview` serves a production build. The headless sim
 ## Structure
 
 - `src/engine/`: headless rules, commands, map, definitions, config, PRNG, events, migrations and tests.
-- `src/ui/`: React screens, independent settings/history storage and accessible controls; `src/styles.css` is plain CSS.
+- `src/ui/`: React screens, isolated tutorial, independent settings/history storage and accessible controls; `src/styles.css` is plain CSS.
+- `src/presentation/`: exhaustive event mapping, cancellable animation queue, lazy procedural audio. `ART_DIRECTION.md` describes the visual approach.
 - `src/tools/simulate.ts`: deterministic Node/tsx bot and invariant detector.
 - `src/engine/__tests__/golden-replay.json`: fixed winning command sequence checked by engine and simulated UI tests. Rule decisions are in `DECISIONS.md`.
 
 ## Limitations
 
-This is a rules prototype with one local save; balancing across seeds and real-world accessibility/device testing remain ongoing. The simulator uses a deliberately simple bot and is not an optimal-play model. Browser storage can be unavailable. There is no backend, cross-device sync, final art, sound, account or save editing protection. Milestone 4 should prioritize playtesting, accessibility validation, presentation and a scoped art/sound pass.
+Milestone 4 is in progress: browser E2E and Lighthouse have not yet been verified in the development sandbox because its Chromium runtime lacks NSS libraries. This is not a finished art or audio pass; real-device, audio, accessibility and balance playtesting remain. The simulator is not an optimal-play model. Browser storage can be unavailable. There is no backend, cross-device sync, account or save editing protection.

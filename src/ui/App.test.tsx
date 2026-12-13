@@ -132,3 +132,15 @@ it('allows E and D combat shortcuts without typing in fields',()=>{
   act(()=>container.querySelector('.app')!.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true})));
   expect(deserializeState(localStorage.getItem(SAVE_KEY)!)!.turn).toBe(2);
 });
+
+it('plays the practice tutorial, persists completion, and leaves the run save alone', () => {
+  const saved=JSON.stringify(createRun('protected-save'));localStorage.setItem(SAVE_KEY,saved);
+  render();click(buttonWith('Learn to play'));
+  for(let i=0;i<3;i++){click(container.querySelector('.hand-tile'));click(buttonWith('Place right'));}
+  expect(container.textContent).toContain('discard');
+  click(container.querySelector('.hand-tile'));click(buttonWith('Discard selected'));
+  expect(container.textContent).toContain('Read the enemy intent');click(buttonWith('End turn'));
+  expect(buttonWith('Replay tutorial')).not.toBeNull();
+  expect(JSON.parse(localStorage.getItem('runechain.settings.v2')!).tutorialComplete).toBe(true);
+  expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
+});

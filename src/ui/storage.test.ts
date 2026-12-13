@@ -9,3 +9,7 @@ it('caps history at 50 and settings writes leave run save alone',()=>{
   expect(readHistory(localStorage)).toHaveLength(50);expect(readHistory(localStorage)[0].seed).toBe('5');
   expect(readSettings(localStorage).unlockedDifficulty).toBe(3);expect(localStorage.getItem(SAVE_KEY)).toBe('run');
 });
+it('migrates v1 settings without touching the run save',async()=>{
+  const {LEGACY_SETTINGS_KEY}=await import('./storage');localStorage.setItem(LEGACY_SETTINGS_KEY,JSON.stringify({unlockedDifficulty:4,largeText:true}));localStorage.setItem(SAVE_KEY,'unchanged');
+  const migrated=readSettings(localStorage);expect(migrated.unlockedDifficulty).toBe(4);expect(migrated.largeText).toBe(true);expect(migrated.animationSpeed).toBe('1x');expect(migrated.tutorialComplete).toBe(false);expect(localStorage.getItem(SETTINGS_KEY)).not.toBeNull();expect(localStorage.getItem(SAVE_KEY)).toBe('unchanged');
+});
