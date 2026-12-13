@@ -1,3 +1,4 @@
+import { ENGRAVINGS, getEngraving } from "./engravings";
 import { CONFIG } from "./config";
 import { createRngState, nextInt, shuffle } from "./rng";
 import { generateTile } from "./tiles";
@@ -37,7 +38,7 @@ function reject(events: GameEvent[], command: string, reason: string): void {
 }
 
 /** Create a fresh run: generate + shuffle the starting deck, draw the opening hand. */
-export function createRun(seed: string): RunState {
+export function createRun(seed: string, difficulty = 0): RunState {
   let rngState = createRngState(seed);
   let nextTileId = 1;
 
@@ -65,7 +66,8 @@ export function createRun(seed: string): RunState {
   const generatedMap = generateMap(rngState, 1);
   rngState = generatedMap.rngState;
   return {
-    version: 2,
+    version: 3,
+    difficulty, engravingChoices: [],
     seed,
     rngState,
     nextTileId,
@@ -98,9 +100,11 @@ export function createRun(seed: string): RunState {
  * Execute one command against a state. Pure: the input state is never mutated.
  * Invalid commands leave the state untouched and produce a COMMAND_REJECTED event.
  */
-export function executeCommand(state: RunState, command: GameCommand): CommandResult {
+export function executeCommand(state: RunState, command: GameCommand, unlockedDifficulty = 0): CommandResult {
   if (command.type === "START_RUN" || command.type === "RESTART_RUN") {
-    const fresh = createRun(command.seed);
+    const difficulty = command.difficulty ?? (command.type === "RESTART_RUN" ? state.difficulty : 0);
+    if (!Number.isInteger(difficulty) || difficulty < 0 || difficulty > CONFIG.maxDifficulty || difficulty > unlockedDifficulty) return {state, events:[{type:"COMMAND_REJECTED",command:command.type,reason:"Difficulty is locked."}]};
+    const fresh = createRun(command.seed, difficulty);
     const events: GameEvent[] = [
       { type: "RUN_STARTED", seed: command.seed },
       {
@@ -120,6 +124,7 @@ export function executeCommand(state: RunState, command: GameCommand): CommandRe
   const events: GameEvent[] = [];
 
   switch (command.type) {
+    case "ENGRAVE_TILE": engraveTile(next, command.tileId, command.engravingId, events); break;
     case "PLAY_TILE":
       playTile(next, command.tileId, command.end, events);
       break;
@@ -181,9 +186,13 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
   state.hand.splice(handIndex, 1);
   state.chain = placeTile(state.chain, placed, end);
 
+  const hpBeforePlacement = state.enemy.hp;
+  const reactionEventStart = events.length;
   // Damage = sum of pips + chain length after placement (relic modifiers apply).
-  let damage = tile.a.pips + tile.b.pips + state.chain.length + state.player.strength;
-  damage = applyTileDamageBonus(state.relics, tile, damage);
+  const engraving = getEngraving(tile.engraving);
+  let damage = tile.a.pips + tile.b.pips + state.chain.length + state.player.strength + (engraving?.tileDamage ?? 0);
+  damage = Math.max(0, applyTileDamageBonus(state.relics, tile, damage) - (state.player.weakness ?? 0));
+  state.player.weakness = 0;
   state.enemy.hp -= damage;
   events.push({
     type: "TILE_PLAYED",
@@ -194,7 +203,10 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
   });
   events.push({ type: "ENEMY_DAMAGED", amount: damage, source: "tile" });
 
+  if (engraving?.goldOnPlay) gainGold(state, engraving.goldOnPlay, events);
   trigger(state, "tile_play", events);
+  if (tile.engraving) trigger(state, "engraved_play", events);
+  if (isFirstTile) trigger(state, "first_tile", events);
   trigger(state, "chain_length", events, state.chain.length);
 
   // Element reaction: the touching halves share a non-neutral element.
@@ -202,12 +214,15 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
   if (
     !isFirstTile &&
     touchingChainHalf !== null &&
-    touchingChainHalf.element !== "neutral" &&
-    touchingChainHalf.element === touchingPlacedHalf.element
+    (getEngraving(state.chain[end === "left" ? 1 : state.chain.length - 2]?.engraving)?.reactionElement ?? touchingChainHalf.element) !== "neutral" &&
+    (getEngraving(state.chain[end === "left" ? 1 : state.chain.length - 2]?.engraving)?.reactionElement ?? touchingChainHalf.element) === (engraving?.reactionElement ?? touchingPlacedHalf.element)
   ) {
-    resolveReaction(state, touchingChainHalf.element, events);
+    const element = (engraving?.reactionElement ?? touchingPlacedHalf.element) as Exclude<Element, "neutral">;
+    resolveReaction(state, element, events);
+    if (engraving?.echoFraction) resolveReaction(state, element, events, engraving.echoFraction);
   }
 
+  for (const event of events.slice(reactionEventStart)) if (event.type === 'REACTION') event.totalDamage = hpBeforePlacement - state.enemy.hp;
   checkBossPhase(state, events);
   resolveCombatEnd(state, events);
 }
@@ -216,44 +231,52 @@ function resolveReaction(
   state: RunState,
   element: Exclude<Element, "neutral">,
   events: GameEvent[],
+  fraction = 1,
 ): void {
-  events.push({ type: "REACTION", element });
+  const before = {enemy:state.enemy.hp, player:state.player.hp, block:state.player.block, burn:state.enemy.burnStacks, hand:state.hand.length};
+  const reaction: Extract<GameEvent,{type:'REACTION'}> = {type:'REACTION',element,echoed:fraction !== 1};
+  events.push(reaction);
   trigger(state, "reaction", events);
   switch (element) {
     case "fire": {
-      const damage = applyFireReactionBonus(state.relics, CONFIG.fireReactionDamage);
+      const damage = Math.floor(applyFireReactionBonus(state.relics, CONFIG.fireReactionDamage) * fraction);
       state.enemy.hp -= damage;
       events.push({ type: "ENEMY_DAMAGED", amount: damage, source: "fire reaction" });
-      state.enemy.burnStacks += CONFIG.fireBurnStacks;
+      state.enemy.burnStacks += Math.floor(CONFIG.fireBurnStacks * fraction);
       events.push({ type: "BURN_APPLIED", stacks: state.enemy.burnStacks });
       break;
     }
     case "frost": {
-      const block = applyFrostBlockBonus(state.relics, CONFIG.frostBlock);
+      const block = Math.floor(applyFrostBlockBonus(state.relics, CONFIG.frostBlock) * fraction);
       state.player.block += block;
       events.push({ type: "BLOCK_GAINED", amount: block });
       break;
     }
     case "arcane": {
-      drawTiles(state, 1, events);
+      drawTiles(state, Math.floor(fraction), events);
       break;
     }
     case "void": {
-      state.enemy.hp -= CONFIG.voidReactionDamage;
+      state.enemy.hp -= Math.floor(CONFIG.voidReactionDamage * fraction);
       events.push({
         type: "ENEMY_DAMAGED",
-        amount: CONFIG.voidReactionDamage,
+        amount: Math.floor(CONFIG.voidReactionDamage * fraction),
         source: "void reaction",
       });
-      state.player.hp -= CONFIG.voidSelfDamage;
+      state.player.hp -= Math.floor(CONFIG.voidSelfDamage * fraction);
       events.push({
         type: "PLAYER_DAMAGED",
-        amount: CONFIG.voidSelfDamage,
+        amount: Math.floor(CONFIG.voidSelfDamage * fraction),
         source: "void reaction",
       });
       break;
     }
   }
+  reaction.damage=before.enemy-state.enemy.hp;
+  reaction.burnApplied=state.enemy.burnStacks-before.burn;
+  reaction.block=state.player.block-before.block;
+  reaction.drawn=state.hand.length-before.hand;
+  reaction.selfDamage=before.player-state.player.hp;
 }
 
 function discardTile(state: RunState, tileId: string, events: GameEvent[]): void {
@@ -314,9 +337,12 @@ function endTurn(state: RunState, events: GameEvent[]): void {
   }
   const gift = ENEMY_DEFS.find(d => d.id === state.enemy.definitionId)?.playerStrengthOnAttack;
   if (gift) gainStrength(state, gift, events);
+  const enemyDef=ENEMY_DEFS.find(d => d.id === state.enemy.definitionId);
+  if (enemyDef?.debuffOnAttack) { state.player.weakness=(state.player.weakness??0)+enemyDef.debuffOnAttack; events.push({type:'PLAYER_WEAKENED',amount:enemyDef.debuffOnAttack}); }
+  if (enemyDef?.healOnAttack) { const before=state.enemy.hp; state.enemy.hp=Math.min(state.enemy.maxHp,state.enemy.hp+enemyDef.healOnAttack); events.push({type:'ENEMY_HEALED',amount:state.enemy.hp-before}); }
 
   state.enemy.intentIndex = (state.enemy.intentIndex ?? 0) + 1;
-  updateIntent(state.enemy, state.floor);
+  updateIntent(state.enemy, state.floor, state.difficulty);
   // 3. New turn: counter +1, draw back up to hand size.
   state.turn += 1;
   events.push({ type: "TURN_ENDED", turn: state.turn });
@@ -344,6 +370,12 @@ function chooseReward(state: RunState, rewardId: string, events: GameEvent[]): v
     return;
   }
 
+  if (choice.kind === "engrave") {
+    if (!state.collection.some(t=>!t.engraving)) { reject(events,"CHOOSE_REWARD","All tiles are engraved."); return; }
+    const choices = shuffle(state.rngState, ENGRAVINGS.map(e=>e.id));
+    state.rngState=choices.state; state.engravingChoices=choices.items.slice(0,CONFIG.engravingOfferCount);
+    state.phase="engrave"; events.push({type:"REWARD_CHOSEN",rewardId,kind:choice.kind}); return;
+  }
   if (choice.kind === "tile") {
     const generated = generateTile(state.rngState, `tile-${state.nextTileId}`);
     state.nextTileId += 1;
@@ -361,6 +393,10 @@ function chooseReward(state: RunState, rewardId: string, events: GameEvent[]): v
   }
 
   events.push({ type: "REWARD_CHOSEN", rewardId, kind: choice.kind });
+  finishReward(state, events);
+}
+
+function finishReward(state: RunState, events: GameEvent[]) {
   if (state.enemy.kind === "elite" || state.enemy.kind === "boss") {
     state.relicChoices = pickRelics(state, 2);
     if (state.relicChoices.length) { state.phase = "relic_choice"; return; }
@@ -426,6 +462,7 @@ function generateRewards(state: RunState, events: GameEvent[]): void {
     });
   }
 
+  choices.push({id:"reward-engrave",kind:"engrave",label:"Engrave a tile",description:"Add an engraving to an unengraved tile."});
   state.rewardChoices = choices;
   events.push({ type: "REWARD_OFFERED", choices });
 }
@@ -469,7 +506,7 @@ function trigger(s: RunState, on: RelicTrigger, events: GameEvent[], threshold?:
 }
 function gainGold(s: RunState, amount: number, events: GameEvent[], apply = true) {
   s.gold += amount; s.goldEarned += amount; events.push({type:'GOLD_GAINED',amount});
-  if (apply) trigger(s,'gold_gain',events);
+  if (apply) trigger(s,'gold_gain',events,s.gold);
 }
 function gainStrength(s: RunState, amount: number, events: GameEvent[], apply = true) {
   s.player.strength += amount; events.push({type:'STRENGTH_GAINED',amount});
@@ -485,7 +522,7 @@ function pickRelics(s: RunState, count: number): string[] {
 }
 function checkBossPhase(s: RunState, events: GameEvent[]) {
   if (s.enemy.kind === 'boss' && (s.enemy.phaseIndex ?? 0) === 0 && s.enemy.hp <= s.enemy.maxHp * CONFIG.phaseThreshold) {
-    s.enemy.phaseIndex = 1; s.enemy.intentIndex = 0; updateIntent(s.enemy,s.floor);
+    s.enemy.phaseIndex = 1; s.enemy.intentIndex = 0; updateIntent(s.enemy,s.floor,s.difficulty);
     events.push({type:'PHASE_CHANGE',phase:2,intent:s.enemy.attack});
   }
 }
@@ -497,8 +534,8 @@ function chooseMapNode(s: RunState, nodeId: string, events: GameEvent[]) {
   if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') {
     const defs = ENEMY_DEFS.filter(d=>d.kind===node.type && d.floors.includes(s.floor));
     const pick = nextInt(s.rngState,0,defs.length-1); s.rngState=pick.state;
-    s.enemy=makeEnemy(defs[pick.value],s.floor);
-    s.player.block=0; s.turn=1; s.chain=[]; s.discard=[]; s.hand=[]; s.discardedThisTurn=false;
+    s.enemy=makeEnemy(defs[pick.value],s.floor,s.difficulty);
+    s.player.block=0; s.player.weakness=0; s.turn=1; s.chain=[]; s.discard=[]; s.hand=[]; s.discardedThisTurn=false;
     const shuffled=shuffle(s.rngState,s.collection); s.rngState=shuffled.state; s.deck=shuffled.items;
     s.phase='combat'; drawTiles(s,CONFIG.handSize,events);
     trigger(s,'combat_start',events); trigger(s,'turn_start',events);
@@ -543,4 +580,12 @@ function completeNode(s: RunState, events: GameEvent[]) {
     s.floor++; const map=generateMap(s.rngState,s.floor);s.rngState=map.rngState;s.map=map.map;s.currentNodeId=null;
   }
   s.phase='map';
+}
+
+function engraveTile(s: RunState, tileId: string, engravingId: string, events: GameEvent[]) {
+  const tile = s.collection.find(t=>t.id===tileId);
+  if (s.phase !== 'engrave' || !tile || tile.engraving || !s.engravingChoices.some(id=>id===engravingId)) { reject(events,'ENGRAVE_TILE','Choose an unengraved tile and an offered engraving.'); return; }
+  const id = s.engravingChoices.find(e=>e===engravingId)!;
+  for (const pile of [s.collection,s.deck,s.hand,s.discard]) for (const t of pile) if (t.id===tileId) t.engraving=id;
+  s.engravingChoices=[]; events.push({type:'TILE_ENGRAVED',tileId,engravingId:id}); finishReward(s,events);
 }

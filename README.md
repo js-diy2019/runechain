@@ -1,8 +1,8 @@
-# Runechain — Milestone 2
+# Runechain — Milestone 3
 
-A browser-only, seeded roguelike domino-chain deckbuilder. Travel across three floors of branching encounters, build your deck and relics, and defeat the three bosses. No account or server is needed.
+A browser-only seeded roguelike domino-chain deckbuilder. Choose a path through three floors, upgrade tiles, collect relics, and defeat the bosses. No account or backend is needed.
 
-## Install, run, and verify
+## Install, run, test, simulate
 
 Requires Node.js 22.12–22.x, 24.x, or 26+ and npm.
 
@@ -11,35 +11,36 @@ npm install
 npm run dev
 npm test
 npm run build
+npm run simulate             # 500 seeded bot runs
+npm run simulate -- 2000     # override run count
 ```
 
-Open the URL printed by Vite. For a production preview use `npm run preview`.
+Open the Vite URL. `npm run preview` serves a production build. The headless simulator uses the same engine, cycles ascension levels 0–10, prefers immediate tile damage and reactions, buys shop tiles above 60 gold, and heals at rest below 40% HP. It prints overall/per-level wins, averages, reward/relic counts, turns and invariant violations. This simple bot is a diagnostic, not a measure of optimal play.
 
 ## Controls and screens
 
-- Enter a seed or use the random default, then **Start new run**. **Continue saved run** resumes the local save.
-- On the map, choose a highlighted node. The `→` row labels beneath each node list its connections. Columns advance left to right; the last node on each floor is a boss. B = battle, E = elite, S = shop, R = rest, T = treasure.
-- In combat select a tile, then click a highlighted left or right chain end. The engine auto-orients it. Play as many as fit, discard a selected tile once per turn, or end the turn. The intent is shown before the enemy acts.
-- In a shop click an affordable offer, or leave. At a rest site choose heal or remove. The persistent **Deck** button opens the collection; the shop and rest removal buttons open it in removal mode. At treasure and bonus relic screens choose an offered relic. At least five tiles must remain.
-- After every command the game saves to `runechain.save.v2` in localStorage. Refresh and choose Continue. A v1 save at `runechain.save.v1` is migrated automatically; invalid saves are cleared with a message. Starting/restarting replaces the v2 save. Storage is specific to the browser and origin and can be cleared or unavailable.
+- Enter a seed, choose an unlocked Ascension, and start; Continue resumes the local run. History displays the latest 50 runs; its **Use seed** button fills the start screen. Copy seed uses the clipboard and falls back to a selectable field. Settings includes large text and reduced motion.
+- Choose a highlighted map node. Its `→` row labels list its connections. B = battle, E = elite, S = shop, R = rest, T = treasure; the last node is a boss.
+- Click a tile then a highlighted chain end. Alternatively, use **Tab/Shift+Tab** to navigate, **Enter/Space** to activate, **Left/Right arrows** within the hand or chain ends, **E** to end turn and **D** to discard a selected tile. The engine orients tiles. The chain scrolls internally.
+- Deck opens the collection; shop/rest removal opens it in removal mode. The engraving reward opens a tile selector, followed by two seeded engraving options. Expand the rules/engraving guides, relics and node descriptions for click/tap explanations; element names and shapes accompany color. The combat log expands and scrolls through the last 20 events.
+- Saves use `runechain.save.v3`; existing v1 or v2 saves are migrated. Invalid saves are cleared with a visible warning. Settings (`runechain.settings.v1`), history (`runechain.history.v1`), and the small duration/session record (`runechain.session.v1`) are separate from the run. Browser storage is origin/device specific and may be unavailable or cleared.
 
 ## Rules
 
-- Start with 50 HP, 12 seeded random tiles and five in hand. Each half has 0–6 pips and an independently weighted element. One node is chosen in each of five columns per floor, followed by the boss. Floor 2–3 add elites.
-- A tile matches an open end by pips. Its damage equals its pip sum plus chain length after placement plus permanent Strength, with relic modifiers. Matching non-neutral touching elements react: Fire adds 3 damage and 1 Burn; Frost grants 3 Block; Arcane draws 1; Void adds 5 damage and costs 1 HP. The first tile never reacts. Burn deals 2 damage per stack before the attack, then loses a stack. Block absorbs the attack and then expires.
-- Battle wins award 25 + 5 × previous combat wins gold; elites award 60, bosses 120. Each also offers a new random tile, healing 10 HP, or a random unowned relic. Elites and bosses additionally offer a separate choice of up to two unowned relics. Bosses change their attack pattern at half HP and award a 20% max-HP heal after their rewards. The third boss ends the run in victory.
-- Shop offers are single-use per visit: tile 30g, relic 100g, tile removal 75g, heal 25 HP for 40g. Rest offers one 30% max-HP heal or a removal. Treasure offers up to two unowned relics. Healing is capped at maximum HP.
-- There are 8 regular enemies, 3 elites, 3 bosses, and 12 relics. Bosses telegraph their current attack and change phase at 50% HP. The Void Hunter also telegraphs its Strength gift.
+- Begin with 50 HP, 12 seeded random tiles and a five-tile hand. Each half has 0–6 pips and a weighted element. Choose one of three rows in each of five connected columns per floor, followed by a boss. Floor 2–3 add elites.
+- A tile normally matches an exposed pip. Damage is pip sum + new chain length + permanent Strength, less any Weakness, with modifiers. Matching non-neutral touching elements react: ▲ Fire +3 damage and 1 Burn; ■ Frost +3 Block; ◆ Arcane draws 1; ● Void +5 damage and costs 1 HP. ⬡ Neutral has no reaction. The first tile never reacts. Burn deals 2 damage per stack before the attack, then loses a stack; Block absorbs the attack then expires. Weakness reduces the next tile's damage and is then cleared.
+- **Engravings:** Sharpened adds 3 tile damage; Kindled makes both halves Fire for reactions; Gilded gives 10 gold when played; Echo repeats a reaction at half effect, rounded down; Wild fits either end even without a pip match. At most one engraving per tile. Details and stacking are in `DECISIONS.md`.
+- Battle wins award 25 + 5 × previous victories gold; elites 60 and bosses 120. Choose a tile, heal 10, unowned relic, or engraving. Elites/bosses additionally offer an unowned relic choice. Bosses switch attack patterns at half HP; after rewards, heal 20% of max HP and advance. The third boss wins the run.
+- Shops sell single-use tile (30g), relic (100g), removal (75g), and heal 25 (40g). Rest offers one heal of 30% max HP or a removal; treasure offers up to two unowned relics. At least five tiles must remain. Healing is capped.
+- Each victory unlocks the next Ascension up to 10. Level N multiplies enemy HP by `1 + 0.10 × N` and attack by `1 + 0.05 × N`; rewards are unchanged.
 
-See `DECISIONS.md` for event ordering and edge cases, including simultaneous player/enemy death and exhausted relic pools.
+## Structure
 
-## Structure and testing
-
-- `src/engine/`: headless TypeScript rules, commands, seeded RNG, map, definitions, events and save serialization. `config.ts` holds balance values.
-- `src/engine/__tests__/`: placement, combat, economy, migration, map, relic and deterministic replay tests. `golden-replay.json` is a fixed three-floor winning command sequence.
-- `src/ui/`: React screens and browser storage; `src/styles.css`: plain CSS. The UI displays engine state and events, not its own damage calculations.
-- The test suite also exercises the winning replay through the React interface in a simulated browser.
+- `src/engine/`: headless rules, commands, map, definitions, config, PRNG, events, migrations and tests.
+- `src/ui/`: React screens, independent settings/history storage and accessible controls; `src/styles.css` is plain CSS.
+- `src/tools/simulate.ts`: deterministic Node/tsx bot and invariant detector.
+- `src/engine/__tests__/golden-replay.json`: fixed winning command sequence checked by engine and simulated UI tests. Rule decisions are in `DECISIONS.md`.
 
 ## Limitations
 
-This is a rules prototype with one local save, simple visuals and limited accessibility. Runs and balance have not been broadly playtested across seeds. There is no backend, cross-device sync, final art, sound, meta-progression, account, or save editing protection. Browser storage may be unavailable. Milestone 3 should focus on balance/playtesting, accessibility and presentation after scope is agreed.
+This is a rules prototype with one local save; balancing across seeds and real-world accessibility/device testing remain ongoing. The simulator uses a deliberately simple bot and is not an optimal-play model. Browser storage can be unavailable. There is no backend, cross-device sync, final art, sound, account or save editing protection. Milestone 4 should prioritize playtesting, accessibility validation, presentation and a scoped art/sound pass.

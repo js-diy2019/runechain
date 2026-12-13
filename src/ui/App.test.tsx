@@ -105,3 +105,30 @@ it('plays the fixed three-floor victory replay through the UI', async () => {
   expect(container.textContent).toContain('Victory');
   expect(deserializeState(localStorage.getItem(SAVE_KEY)!)?.floorsCleared).toBe(3);
 });
+
+it('engraves a selected tile through the reward and deck screens', () => {
+  const state=createRun('engrave-ui');state.phase='reward';
+  state.rewardChoices=[{id:'reward-engrave',kind:'engrave',label:'Engrave a tile',description:'upgrade'}];
+  localStorage.setItem(SAVE_KEY,JSON.stringify(state));render();click(buttonWith('Continue saved run'));
+  click(buttonWith('Engrave a tile'));click(buttonWith('Choose tile'));click(buttonWith(`Choose ${state.collection[0].id}`));
+  const current=deserializeState(localStorage.getItem(SAVE_KEY)!)!;
+  const name=current.engravingChoices[0];click(buttonWith(name[0].toUpperCase()+name.slice(1)));
+  expect(deserializeState(localStorage.getItem(SAVE_KEY)!)!.collection[0].engraving).toBe(name);
+});
+it('unlocks ascension and records victory independently of the run save', async () => {
+  const { RELIC_DEFS } = await import('../engine/relics');
+  const { SETTINGS_KEY, HISTORY_KEY } = await import('./storage');
+  const state=createRun('victory-ui');state.phase='reward';state.floor=3;state.floorsCleared=2;
+  state.map[0].type='boss';state.currentNodeId=state.map[0].id;state.enemy.kind='boss';state.relics=RELIC_DEFS.map(r=>r.id);
+  state.rewardChoices=[{id:'reward-heal',kind:'heal',label:'Heal',description:''}];
+  localStorage.setItem(SAVE_KEY,JSON.stringify(state));render();click(buttonWith('Continue saved run'));click(buttonWith('Heal'));
+  expect(container.textContent).toContain('Victory');expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).unlockedDifficulty).toBe(1);
+  expect(JSON.parse(localStorage.getItem(HISTORY_KEY)!)).toHaveLength(1);expect(deserializeState(localStorage.getItem(SAVE_KEY)!)!.phase).toBe('victory');
+});
+it('allows E and D combat shortcuts without typing in fields',()=>{
+  const state=createRun('keyboard');state.phase='combat';localStorage.setItem(SAVE_KEY,JSON.stringify(state));render();click(buttonWith('Continue saved run'));
+  click(container.querySelector('.hand-tile'));act(()=>container.querySelector('.app')!.dispatchEvent(new KeyboardEvent('keydown',{key:'d',bubbles:true})));
+  expect(deserializeState(localStorage.getItem(SAVE_KEY)!)!.discardedThisTurn).toBe(true);
+  act(()=>container.querySelector('.app')!.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true})));
+  expect(deserializeState(localStorage.getItem(SAVE_KEY)!)!.turn).toBe(2);
+});
