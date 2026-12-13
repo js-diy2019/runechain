@@ -154,7 +154,14 @@ export function executeCommand(state: RunState, command: GameCommand, unlockedDi
 
   next.enemy.hp = Math.max(0, next.enemy.hp);
   next.player.hp = Math.max(0, next.player.hp);
-  next.log = [...next.log, ...events].slice(-CONFIG.logCap);
+  // Presentation-only metadata is emitted to the UI but omitted from the
+  // persisted log so M3 saves and deterministic gameplay hashes stay stable.
+  const historyEvents = events.map(event => {
+    if (event.type !== 'TILE_PLAYED') return event;
+    const { element: _element, ...stableEvent } = event;
+    return stableEvent;
+  });
+  next.log = [...next.log, ...historyEvents].slice(-CONFIG.logCap);
   return { state: next, events };
 }
 
@@ -200,6 +207,7 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
     end,
     damage,
     chainLength: state.chain.length,
+    element: engraving?.reactionElement ?? touchingPlacedHalf.element,
   });
   events.push({ type: "ENEMY_DAMAGED", amount: damage, source: "tile" });
 

@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { PresentationQueue } from '../presentation/queue';
+import type { AnimationDescriptor } from '../presentation/registry';
+import type { AudioManager } from '../presentation/audio';
+import type { GameEvent } from '../engine/events';
+import { animationFor } from '../presentation/registry';
 import { CONFIG } from '../engine/config';
 import { createRun, executeCommand } from '../engine/engine';
 import { getLegalEnds } from '../engine/chain';
@@ -14,7 +19,10 @@ import { EnemyPanel } from './components/EnemyPanel';
 import { RewardScreen } from './components/RewardScreen';
 import { CombatLog } from './components/CombatLog';
 import { MapScreen } from './components/MapScreen';
+import { Tutorial } from './components/Tutorial';
 import { DeckViewer } from './components/DeckViewer';
+
+const FloorScene = lazy(()=>import('./components/FloorScene'));
 
 function randomSeed(): string {
   const bytes = new Uint32Array(1);
@@ -46,9 +54,14 @@ function readSaved(): {state:RunState|null; notice:string} {
 }
 export default function App() {
   const [seed, setSeed] = useState(randomSeed);
+  const [queue] = useState(()=>new PresentationQueue());
+  const [cue,setCue]=useState<AnimationDescriptor|null>(null);
+  const audio=useRef<AudioManager|null>(null);
+  const audioLoading=useRef<Promise<void>|null>(null);
+  const settingsRef=useRef<Settings>(defaultSettings);
   const [settings,setSettings] = useState<Settings>(defaultSettings);
   const [history,setHistory] = useState<RunRecord[]>([]);
-  const [screen,setScreen] = useState<'start'|'history'|'settings'>('start');
+  const [screen,setScreen] = useState<'start'|'history'|'settings'|'tutorial'>('start');
   const [difficulty,setDifficulty] = useState(0);
   const [manualCopy,setManualCopy] = useState<string | null>(null);
   const [engraveTile,setEngraveTile] = useState<string | null>(null);
@@ -61,6 +74,18 @@ export default function App() {
   const [notice, setNotice] = useState('');
   useEffect(() => { if (!initialized.current) { initialized.current = true; const initial = readSaved(); setSaved(initial.state); setNotice(initial.notice); try {setSettings(readSettings(localStorage)); setHistory(readHistory(localStorage)); const raw=localStorage.getItem(SESSION_KEY); if(raw) session.current=JSON.parse(raw);} catch { /* storage is optional */ } } }, []);
   useEffect(()=>{ document.documentElement.classList.toggle('large-text',settings.largeText);document.documentElement.classList.toggle('reduced-motion',settings.reducedMotion); },[settings]);
+  useEffect(()=>queue.subscribe(setCue),[queue]);
+  useEffect(()=>{if(state)audio.current?.setFloor(state.floor);},[state]);
+  useEffect(()=>{settingsRef.current=settings;queue.configure(settings.animationSpeed,settings.reducedMotion || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false));audio.current?.configure(settings);},[queue,settings]);
+  useEffect(()=>{const media=window.matchMedia?.('(prefers-reduced-motion: reduce)');if(!media)return;const change=()=>queue.configure(settingsRef.current.animationSpeed,settingsRef.current.reducedMotion||media.matches);media.addEventListener?.('change',change);return ()=>media.removeEventListener?.('change',change);},[queue]);
+  useEffect(()=>{
+    let active=true;
+    const unlock=()=>{if(audio.current){void audio.current.unlock();return;}if(!audioLoading.current) audioLoading.current=import('../presentation/audio').then(async ({AudioManager})=>{if(!active)return;const manager=new AudioManager();audio.current=manager;manager.configure(settingsRef.current);await manager.unlock();}).catch(()=>{audioLoading.current=null;});};
+    document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock);
+    return ()=>{active=false;document.removeEventListener('pointerdown',unlock);document.removeEventListener('keydown',unlock);audio.current?.dispose();audio.current=null;audioLoading.current=null;queue.skip();};
+  },[queue]);
+  function present(events:GameEvent[]){queue.enqueue(events);for(const event of events){if(event.type==='MAP_NODE_CHOSEN'){const floor=/^f([1-3])-/.exec(event.nodeId);if(floor)audio.current?.setFloor(Number(floor[1]));}const sound=animationFor(event).sound;if(sound)audio.current?.play(sound);}}
+
   function updateSettings(next:Settings) { setSettings(next); try {localStorage.setItem(SETTINGS_KEY,JSON.stringify(next));} catch {setNotice('Could not save settings.');} }
   async function copySeed(value:string) { setSeed(value); try {if (!navigator.clipboard?.writeText) throw new Error('unavailable'); await navigator.clipboard.writeText(value);setManualCopy(null);} catch {setManualCopy(value);} }
   function dispatch(command: GameCommand) {
@@ -76,6 +101,7 @@ export default function App() {
       const next={...settings,unlockedDifficulty:result.state.phase==='victory'?Math.min(CONFIG.maxDifficulty,Math.max(settings.unlockedDifficulty,result.state.difficulty+1)):settings.unlockedDifficulty,bestFloors:Math.max(settings.bestFloors,result.state.floorsCleared),bestKills:Math.max(settings.bestKills,result.state.enemiesKilled)};
       updateSettings(next);
     }
+    present(result.events);
     setState(result.state);
     const rejected = result.events.find(e => e.type === 'COMMAND_REJECTED');
     setNotice(rejected?.type === 'COMMAND_REJECTED' ? rejected.reason : '');
@@ -83,13 +109,14 @@ export default function App() {
     try { localStorage.setItem(SAVE_KEY, serializeState(result.state)); setSaved(result.state); }
     catch { setNotice('Could not save locally. Your progress may not survive a refresh.'); }
   }
-  if (!state) return <main className="start"><div className="start-card"><span className="eyebrow">A DOMINO DECKBUILDER · MILESTONE 3</span><h1>Runechain</h1>
-    {screen==='history' ? <><h2>Run history</h2>{history.length===0?<p>No runs yet.</p>:<ol>{[...history].reverse().map(r=><li key={r.id}><p>{r.outcome} · {r.seed} · Ascension {r.difficulty} · floors {r.floorsCleared} · kills {r.enemiesKilled} · gold {r.goldEarned} · relics {r.relicsCollected} · {r.date} · {Math.round(r.duration/1000)}s</p><button onClick={()=>void copySeed(r.seed)}>Copy seed</button><button onClick={()=>{setSeed(r.seed);setScreen('start');}}>Use seed</button></li>)}</ol>}<button onClick={()=>setScreen('start')}>Back</button></> : screen==='settings' ? <><h2>Settings</h2><label><input type="checkbox" checked={settings.reducedMotion} onChange={e=>updateSettings({...settings,reducedMotion:e.target.checked})}/> Reduced motion</label><label><input type="checkbox" checked={settings.largeText} onChange={e=>updateSettings({...settings,largeText:e.target.checked})}/> Large text</label><button onClick={()=>setScreen('start')}>Back</button></> : <><p>Build a chain, choose a path, defeat three bosses.</p><label htmlFor="seed">Run seed</label><div className="seed-row"><input id="seed" value={seed} onChange={e => setSeed(e.target.value)}/><button onClick={() => setSeed(randomSeed())}>Randomize</button></div><label htmlFor="difficulty">Ascension</label><select id="difficulty" value={difficulty} onChange={e=>setDifficulty(Number(e.target.value))}>{Array.from({length:CONFIG.maxDifficulty+1},(_,i)=><option key={i} value={i} disabled={i>settings.unlockedDifficulty}>{i}{i>settings.unlockedDifficulty?' (locked)':''}</option>)}</select><div className="start-actions"><button className="primary" onClick={() => dispatch({type:'START_RUN', seed, difficulty})}>Start new run</button>{saved && <button onClick={() => {setState(saved); setNotice('');}}>Continue saved run</button>}<button onClick={()=>setScreen('history')}>History</button><button onClick={()=>setScreen('settings')}>Settings</button></div><p className="muted">Starting a new run replaces your local save.</p></>}
+  if (!state && screen==='tutorial') return <Tutorial onFinish={()=>{queue.skip();updateSettings({...settings,tutorialComplete:true});setScreen('start');}} onEvents={present} cue={cue} onSkipAnimations={()=>queue.skip()}/>;
+  if (!state) return <main className="start"><div className="start-card"><span className="eyebrow">A DOMINO DECKBUILDER · VERTICAL SLICE</span><h1>Runechain</h1>
+    {screen==='history' ? <><h2>Run history</h2>{history.length===0?<p>No runs yet.</p>:<ol>{[...history].reverse().map(r=><li key={r.id}><p>{r.outcome} · {r.seed} · Ascension {r.difficulty} · floors {r.floorsCleared} · kills {r.enemiesKilled} · gold {r.goldEarned} · relics {r.relicsCollected} · {r.date} · {Math.round(r.duration/1000)}s</p><button onClick={()=>void copySeed(r.seed)}>Copy seed</button><button onClick={()=>{setSeed(r.seed);setScreen('start');}}>Use seed</button></li>)}</ol>}<button onClick={()=>setScreen('start')}>Back</button></> : screen==='settings' ? <><h2>Settings</h2><label><input type="checkbox" checked={settings.reducedMotion} onChange={e=>updateSettings({...settings,reducedMotion:e.target.checked})}/> Reduced motion</label><label><input type="checkbox" checked={settings.largeText} onChange={e=>updateSettings({...settings,largeText:e.target.checked})}/> Large text</label><label><input type="checkbox" checked={settings.muted} onChange={e=>updateSettings({...settings,muted:e.target.checked})}/> Mute audio</label><label>Music volume <input aria-label="Music volume" type="range" min="0" max="1" step="0.05" value={settings.musicVolume} onChange={e=>updateSettings({...settings,musicVolume:Number(e.target.value)})}/></label><label>SFX volume <input aria-label="SFX volume" type="range" min="0" max="1" step="0.05" value={settings.sfxVolume} onChange={e=>updateSettings({...settings,sfxVolume:Number(e.target.value)})}/></label><label>Animation speed <select aria-label="Animation speed" value={settings.animationSpeed} onChange={e=>updateSettings({...settings,animationSpeed:e.target.value as Settings['animationSpeed']})}><option value="1x">1x</option><option value="2x">2x</option><option value="instant">Instant</option></select></label><button onClick={()=>setScreen('tutorial')}>Replay tutorial</button><button onClick={()=>setScreen('start')}>Back</button></> : <><p>Build a chain, choose a path, defeat three bosses.</p><label htmlFor="seed">Run seed</label><div className="seed-row"><input id="seed" value={seed} onChange={e => setSeed(e.target.value)}/><button onClick={() => setSeed(randomSeed())}>Randomize</button></div><label htmlFor="difficulty">Ascension</label><select id="difficulty" value={difficulty} onChange={e=>setDifficulty(Number(e.target.value))}>{Array.from({length:CONFIG.maxDifficulty+1},(_,i)=><option key={i} value={i} disabled={i>settings.unlockedDifficulty}>{i}{i>settings.unlockedDifficulty?' (locked)':''}</option>)}</select>{!settings.hintsSeen.includes('difficulty') && <aside className="hint"><p>Ascension unlocks after victories and makes enemies stronger.</p><button onClick={()=>updateSettings({...settings,hintsSeen:[...settings.hintsSeen,'difficulty']})}>Got it</button></aside>}<div className="start-actions"><button onClick={()=>setScreen('tutorial')}>{settings.tutorialComplete?'Replay tutorial':'Learn to play'}</button><button className="primary" onClick={() => dispatch({type:'START_RUN', seed, difficulty})}>Start new run</button>{saved && <button onClick={() => {setState(saved); setNotice('');}}>Continue saved run</button>}<button onClick={()=>setScreen('history')}>History</button><button onClick={()=>setScreen('settings')}>Settings</button></div><p className="muted">Starting a new run replaces your local save.</p></>}
     {manualCopy!==null && <label>Copy seed manually <input value={manualCopy} readOnly onFocus={e=>e.currentTarget.select()}/></label>}{notice && <p role="alert" className="notice">{notice}</p>}</div></main>;
   const tile = state.hand.find(t => t.id === selected);
   const legalEnds = state.phase === 'combat' && tile ? getLegalEnds(state.chain, tile) : [];
   const relicChoices = state.relicChoices.map(id=>getRelicDef(id)).filter(r=>r!==undefined);
-  return <main className="app" onKeyDown={e=>{
+  return <main className={`app presentation-${cue?.kind ?? 'idle'}`} onKeyDown={e=>{
     if (state.phase!=='combat' || deckMode || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
     if (e.key.toLowerCase()==='e') {e.preventDefault();dispatch({type:'END_TURN'});}
     else if (e.key.toLowerCase()==='d' && selected && !state.discardedThisTurn) {e.preventDefault();dispatch({type:'DISCARD_TILE',tileId:selected});}
@@ -98,10 +125,11 @@ export default function App() {
       const selector=target.classList.contains('hand-tile')?'.hand-tile':target.classList.contains('end')?'.end:not(:disabled)':null;
       if (selector) {const buttons=[...e.currentTarget.querySelectorAll<HTMLButtonElement>(selector)]; const index=buttons.indexOf(target as HTMLButtonElement);if(index>=0&&buttons.length){e.preventDefault();buttons[(index+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length].focus();}}
     }
-  }}><header><div><span className="eyebrow">MILESTONE 3 · SEEDED RUN</span><h1>Runechain</h1></div><div className="header-right"><span>Seed: {state.seed || '(empty)'}</span><button onClick={()=>setDeckMode('view')}>Deck ({state.collection.length})</button><button onClick={() => { if (window.confirm('Restart this run with the same seed?')) dispatch({type:'RESTART_RUN',seed:state.seed}); }}>Restart</button></div></header>
+  }}><Suspense fallback={null}><FloorScene floor={state.floor}/></Suspense><header><div><span className="eyebrow">VERTICAL SLICE · SEEDED RUN</span><h1>Runechain</h1></div><div className="header-right"><button onClick={()=>queue.skip()}>Skip animations</button><span>Seed: {state.seed || '(empty)'}</span><button onClick={()=>setDeckMode('view')}>Deck ({state.collection.length})</button><button onClick={() => { if (window.confirm('Restart this run with the same seed?')) dispatch({type:'RESTART_RUN',seed:state.seed}); }}>Restart</button></div></header>
     <div className="run-summary">Floor {state.floor} · Ascension {state.difficulty} · HP {state.player.hp}/{state.player.maxHp} · Block {state.player.block} · Strength {state.player.strength} · Gold {state.gold}</div>
     <details className="help"><summary>Rules & status help</summary><p>HP: reaching zero ends the run. Block absorbs the next attack. Strength adds tile damage. Weakness subtracts from your next tile.</p><p>▲ Fire: damage and Burn. ■ Frost: Block. ◆ Arcane: draw. ● Void: damage and HP cost. ⬡ Neutral: no reaction.</p><p>Map: B battle, E elite, S shop, R rest, T treasure. Use Tab and Enter; arrow keys move within hand or chain ends. E ends turn, D discards.</p></details>
     <div className="relics"><strong>Relics:</strong> {state.relics.length ? state.relics.map(id => {const r = getRelicDef(id); return <details key={id} className="tip"><summary title={r?.description}>{r?.name ?? id}</summary><p>{r?.description}</p></details>;}) : <span>None yet</span>}</div>
+    {(['map','shop','rest','treasure','engrave'] as const).includes(state.phase as 'map'|'shop'|'rest'|'treasure'|'engrave') && !settings.hintsSeen.includes(state.phase) && <aside className="hint"><p>{({map:'Choose a highlighted node and follow its connections.',shop:'Spend gold on single-use offers or leave.',rest:'Choose one heal or tile removal.',treasure:'Choose an unowned relic.',engrave:'Choose an unengraved tile, then an offered engraving.'} as Record<string,string>)[state.phase]}</p><button onClick={()=>updateSettings({...settings,hintsSeen:[...settings.hintsSeen,state.phase]})}>Got it</button></aside>}
     {state.phase==='map' && <MapScreen state={state} onChoose={nodeId=>dispatch({type:'CHOOSE_MAP_NODE',nodeId})}/>}
     {state.phase === 'combat' && <><EnemyPanel state={state}/><ChainView chain={state.chain} legalEnds={legalEnds} onPlace={end => {if(selected) dispatch({type:'PLAY_TILE',tileId:selected,end});}}/><Hand tiles={state.hand} selected={selected} onSelect={id => setSelected(id === selected ? null : id)}/>{tile?.engraving && <details className="help"><summary>Engraving: {getEngraving(tile.engraving)?.name}</summary><p>{getEngraving(tile.engraving)?.description}</p></details>}<div className="controls"><button className="primary" onClick={() => dispatch({type:'END_TURN'})}>End turn</button><button disabled={!selected || state.discardedThisTurn} onClick={() => selected && dispatch({type:'DISCARD_TILE',tileId:selected})}>Discard selected & draw</button><span className="muted">{state.discardedThisTurn ? 'Discard used this turn' : 'One discard per turn'}</span></div></>}
     {state.phase === 'reward' && <><ChainView chain={state.chain} legalEnds={[]} onPlace={() => {}}/><RewardScreen choices={state.rewardChoices} canEngrave={state.collection.some(t=>!t.engraving)} onChoose={rewardId => dispatch({type:'CHOOSE_REWARD',rewardId})}/></>}
@@ -111,6 +139,7 @@ export default function App() {
     {state.phase === 'rest' && <section className="reward"><h2>Rest site</h2><p>Choose one: heal {CONFIG.restHealFraction * 100}% of maximum HP, or remove a tile.</p><div className="controls"><button onClick={()=>dispatch({type:'REST_ACTION',action:'heal'})}>Rest and heal</button><button disabled={state.collection.length<=CONFIG.minDeckSize} onClick={()=>setDeckMode('rest')}>Remove a tile</button></div></section>}
     {(state.phase==='treasure' || state.phase==='relic_choice') && <section className="reward"><h2>{state.phase==='treasure'?'Treasure':'Bonus relic'}</h2><p>Choose one relic.</p><div className="reward-list">{relicChoices.map(r=><button key={r.id} onClick={()=>dispatch({type:'CHOOSE_TREASURE',relicId:r.id})}><strong>{r.name}</strong><span>{r.description}</span></button>)}</div></section>}
     {(state.phase === 'defeat' || state.phase === 'victory') && <section className="reward"><span className="eyebrow">RUN OVER</span><h2>{state.phase==='victory'?'Victory':'Defeat'}</h2><p>Floors cleared: {state.floorsCleared} · Enemies killed: {state.enemiesKilled} · Gold earned: {state.goldEarned} · Relics collected: {state.relics.length}</p><button onClick={()=>void copySeed(state.seed)}>Copy seed</button>{manualCopy!==null && <label>Copy seed manually <input value={manualCopy} readOnly onFocus={e=>e.currentTarget.select()}/></label>}<button className="primary" onClick={() => dispatch({type:'RESTART_RUN',seed:state.seed,difficulty:state.difficulty})}>Restart with same seed</button><button onClick={() => { setState(null); setSeed(randomSeed()); }}>Back to start</button></section>}
+    <div className="presentation-stage" aria-live="polite" aria-atomic="true">{cue && <div key={`${cue.kind}-${cue.label}`} className={`presentation-cue cue-${cue.kind}`}>{cue.label}</div>}</div>
     {notice && <p role="alert" className="notice">{notice}</p>}<CombatLog events={state.log}/>
     {deckMode && <DeckViewer tiles={state.collection} onClose={()=>setDeckMode(null)} onChoose={deckMode==='engrave' ? id=>{setEngraveTile(id);setDeckMode(null);} : undefined} onRemove={deckMode==='view'||deckMode==='engrave'?undefined:id=>deckMode==='shop'?dispatch({type:'BUY_SHOP_ITEM',offerId:'shop-remove',tileId:id}):dispatch({type:'REST_ACTION',action:'remove_tile',tileId:id})}/>}
   </main>;
