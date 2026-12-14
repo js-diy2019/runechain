@@ -43,7 +43,7 @@ describe('multi-enemy engine',()=>{
   const s=combat();const loaded=deserializeState(serializeState(s));expect(loaded).toEqual(s);
   const command={type:'PLAY_TILE',tileId:'tile',end:'right',targetId:'c'} as const;
   const a=executeCommand(s,command),b=executeCommand(loaded!,command);expect(a).toEqual(b);
-  expect(createHash('sha256').update(JSON.stringify(a.state)).digest('hex')).toBe('73b86fb16a8fa454bf287e7443bf8afea880745eaf3bf21bbc9115743b90cf17');
+  expect(createHash('sha256').update(JSON.stringify(a.state)).digest('hex')).toBe('637b72bc21ddfbc17146c37d1f66c0559033ab50449bb5a4e6199841071998a1');
   const bad=JSON.parse(serializeState(s));bad.enemies[1].instanceId='a';expect(deserializeState(JSON.stringify(bad))).toBeNull();
   bad.enemies=[];expect(deserializeState(JSON.stringify(bad))).toBeNull();
  });
@@ -87,4 +87,12 @@ it('generates and reloads three-enemy floor-three encounters deterministically',
   expect(executeCommand(restored!,{type:'END_TURN'})).toEqual(executeCommand(started.state,{type:'END_TURN'}));
  }
  expect(found).toBe(true);
+});
+it('recycles a fully blocked chain only when no unplayed tile can connect',()=>{
+ const s=combat();const chained=makeTile('placed',6,'neutral',6,'neutral');const blocked=makeTile('blocked',1,'neutral',1,'neutral');
+ s.collection=[chained,blocked];s.hand=[blocked];s.deck=[];s.discard=[];s.chain=[{tileId:chained.id,left:chained.a,right:chained.b}];
+ const r=executeCommand(s,{type:'END_TURN'});expect(r.events).toContainEqual({type:'CHAIN_RESET',count:1});expect(r.state.chain).toEqual([]);
+ expect([...r.state.hand,...r.state.deck,...r.state.discard].map(t=>t.id).sort()).toEqual(['blocked','placed']);
+ const match=makeTile('match',6,'neutral',2,'neutral');s.collection.push(match);s.deck=[match];
+ const notStuck=executeCommand(s,{type:'END_TURN'});expect(notStuck.events.some(e=>e.type==='CHAIN_RESET')).toBe(false);expect(notStuck.state.chain).toHaveLength(1);
 });

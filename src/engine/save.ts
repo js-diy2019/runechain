@@ -2,6 +2,7 @@ import type { RunState } from './types';
 import { generateMap } from './map';
 import { getCurse } from './curses';
 import { getEngraving } from './engravings';
+import { getRunEvent } from './run-events';
 
 // Storage belongs to the UI; the engine only serializes plain data.
 export const SAVE_KEY = 'runechain.save.v4';
@@ -37,7 +38,7 @@ export function deserializeState(json: string): RunState | null {
   if (!object(s) || s.version !== SAVE_VERSION || s.contentVersion !== 1 || !object(s.eventState) || !(s.eventState.activeId === null || typeof s.eventState.activeId === 'string') || !Array.isArray(s.eventState.seenIds) || !s.eventState.seenIds.every(id=>typeof id==='string') || typeof s.seed !== 'string' ||
     !integer(s.rngState) || s.rngState < 0 || s.rngState > 0xffffffff ||
     !integer(s.nextTileId) || !integer(s.combatIndex) || !integer(s.turn) ||
-    typeof s.phase !== 'string' || !['engrave','map','combat','reward','relic_choice','shop','rest','treasure','victory','defeat'].includes(s.phase) ||
+    typeof s.phase !== 'string' || !['engrave','map','combat','reward','relic_choice','shop','rest','treasure','event','victory','defeat'].includes(s.phase) ||
     typeof s.discardedThisTurn !== 'boolean' ||
     !object(s.player) || !number(s.player.hp) || !number(s.player.maxHp) || !number(s.player.block) ||
     !enemy(s.enemy) ||
@@ -47,6 +48,7 @@ export function deserializeState(json: string): RunState | null {
     !Array.isArray(s.relics) || !s.relics.every(id => typeof id === 'string') ||
     !Array.isArray(s.rewardChoices) || !s.rewardChoices.every(choice) ||
     !Array.isArray(s.log) || !s.log.every(event => object(event) && typeof event.type === 'string')) return null;
+  if ((s.phase === 'event' && (typeof s.eventState.activeId !== 'string' || !getRunEvent(s.eventState.activeId))) || (s.phase !== 'event' && s.eventState.activeId !== null) || !s.eventState.seenIds.every(id=>!!getRunEvent(id)) || new Set(s.eventState.seenIds).size!==s.eventState.seenIds.length) return null;
   if (s.encounterSize !== undefined && (!integer(s.encounterSize) || s.encounterSize<1 || s.encounterSize>3)) return null;
   if (s.enemies !== undefined) {
     if (!Array.isArray(s.enemies) || s.enemies.length > 3 || (s.phase === 'combat' && s.enemies.length < 1) ||
@@ -54,7 +56,7 @@ export function deserializeState(json: string): RunState | null {
         new Set(s.enemies.map(e => e.instanceId)).size !== s.enemies.length ||
         (s.encounterKind !== undefined && !['battle','elite','boss'].includes(String(s.encounterKind)))) return null;
   }
-  if (!integer(s.difficulty) || s.difficulty < 0 || s.difficulty > 10 || !Array.isArray(s.engravingChoices) || !s.engravingChoices.every(x => ['sharpened','kindled','gilded','echo','wild'].includes(x)) || !integer(s.floor) || s.floor < 1 || s.floor > 3 || !integer(s.floorsCleared) || !integer(s.gold) || s.gold < 0 || !integer(s.goldEarned) || !integer(s.enemiesKilled) || !number((s.player as Record<string, unknown>).strength) ||
+  if (!integer(s.difficulty) || s.difficulty < 0 || s.difficulty > 10 || !Array.isArray(s.engravingChoices) || !s.engravingChoices.every(x => typeof x === 'string' && !!getEngraving(x)) || !integer(s.floor) || s.floor < 1 || s.floor > 3 || !integer(s.floorsCleared) || !integer(s.gold) || s.gold < 0 || !integer(s.goldEarned) || !integer(s.enemiesKilled) || !number((s.player as Record<string, unknown>).strength) ||
       !Array.isArray(s.map) || !s.map.every(n => object(n) && typeof n.id === 'string' && integer(n.floor) && integer(n.row) && integer(n.column) && typeof n.type === 'string' && Array.isArray(n.next) && n.next.every((id: unknown) => typeof id === 'string')) ||
       !(s.currentNodeId === null || typeof s.currentNodeId === 'string') || !Array.isArray(s.relicChoices) || !s.relicChoices.every(id => typeof id === 'string') ||
       !Array.isArray(s.shopOffers) || !s.shopOffers.every(o => object(o) && typeof o.id === 'string' && typeof o.kind === 'string' && number(o.price) && typeof o.purchased === 'boolean')) return null;

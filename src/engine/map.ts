@@ -6,7 +6,7 @@ import type { MapNode, NodeType, RunState } from './types';
 export function generateMap(rngState: number, floor: number): { map: MapNode[]; rngState: number } {
   let rng = rngState;
   const map: MapNode[] = [];
-  const types: NodeType[] = ['battle','shop','rest','treasure', ...(floor > 1 ? ['elite' as const] : [])];
+  const types: NodeType[] = ['battle','shop','rest','treasure','event', ...(floor > 1 ? ['elite' as const] : [])];
   for (let col = 0; col < CONFIG.mapColumns; col++) {
     for (let row = 0; row < CONFIG.mapRows; row++) {
       const roll = pickWeighted(rng, types.map(type => ({item:type, weight: CONFIG.nodeWeights[type as keyof typeof CONFIG.nodeWeights]})));

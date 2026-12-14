@@ -10,7 +10,8 @@
     "test": "vitest run",
     "simulate": "tsx src/tools/simulate.ts",
     "test:e2e": "playwright test",
-    "validate:content": "tsx src/tools/validate-content.ts"
+    "validate:content": "tsx src/tools/validate-content.ts",
+    "simulate:v2": "tsx src/tools/simulate-v2.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

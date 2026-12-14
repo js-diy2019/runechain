@@ -8,12 +8,18 @@ function describe(e: GameEvent): string {
     case 'REACTION': return `${e.echoed?'Echo: ':''}${icons[e.element]} ${e.element} reaction: ${e.damage ?? 0} damage, ${e.burnApplied ?? 0} Burn, ${e.block ?? 0} Block, ${e.drawn ?? 0} drawn, ${e.selfDamage ?? 0} self-damage; placement total ${e.totalDamage ?? 0}.`;
     case 'ENEMY_DAMAGED': return e.source === 'tile' ? '' : `${e.source}: enemy${e.enemyId ? ` ${e.enemyId}` : ''} takes ${e.amount} damage.`;
     case 'PLAYER_DAMAGED': return `${e.source}: you lose ${e.amount} HP.`;
+    case 'EVENT_OPENED': return `Encountered ${e.name}.`;
+    case 'EVENT_CHOSEN': return `Event choice: ${e.choiceId}.`;
+    case 'CURSE_REMOVED': return `Removed Blight ${e.curseId} (${e.tileId}).`;
+    case 'PLAYER_HEALED': return `Healed ${e.amount} HP.`;
+    case 'GOLD_SPENT': return `Spent ${e.amount} gold.`;
     case 'BLOCK_GAINED': return `Gained ${e.amount} Block.`;
     case 'BURN_APPLIED': return `Enemy Burn: ${e.stacks}.`;
     case 'BURN_TICKED': return `Burn deals ${e.damage}; ${e.remainingStacks} stacks remain.`;
     case 'TILE_DRAWN': return `Drew ${e.count} tile(s).`;
     case 'CURSE_GAINED': return `Gained Blight ${e.curseId} (${e.tileId}).`;
     case 'CURSE_TRIGGERED': return `Blight ${e.curseId}: ${e.hpCost} HP cost, ${e.chainPenalty} chain penalty.`;
+    case 'CHAIN_RESET': return `No unplayed tile could connect; ${e.count} chained tiles returned to discard.`;
     case 'TILE_DISCARDED': return `Discarded ${e.tileId}.`;
     case 'ENEMY_ATTACKED': return `Enemy${e.enemyId ? ` ${e.enemyId}` : ''} attacks for ${e.attack}: ${e.blocked} blocked, ${e.damage} HP lost.`;
     case 'TURN_ENDED': return `Turn ${e.turn} begins.`;

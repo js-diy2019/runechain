@@ -13,3 +13,9 @@
 :focus-visible{outline:3px solid var(--accent-gold);outline-offset:3px}
 .curse-badge{font-size:.72rem;line-height:1.25;color:var(--art-ink);background:var(--tile-void);border:1px solid var(--accent-gold);border-radius:3px;max-width:140px;padding:2px 4px}
 .enemy-row{display:flex;flex-wrap:wrap;gap:10px;min-width:0}.enemy-row>.enemy{flex:1 1 180px;min-width:0}.enemy-target[aria-pressed="true"]{border-color:var(--accent-gold);box-shadow:0 0 0 2px var(--accent-gold)}
+
+.event-choice { border: 1px solid var(--border, #596078); border-radius: 0.5rem; padding: 1rem; }
+.event-choice p { margin: 0.5rem 0; }
+
+.content-glyph { width: 2.5rem; height: 2.5rem; vertical-align: middle; fill: none; stroke: var(--gold, #d8b970); stroke-width: 2; flex-shrink: 0; }
+.glyph-event { width: 4rem; height: 4rem; }

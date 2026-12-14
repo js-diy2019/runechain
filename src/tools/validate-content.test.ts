@@ -1,9 +1,7 @@
 import { expect,it } from 'vitest';
 import { currentContent, validateContent } from './validate-content';
 
-it('reports incomplete M5 systems rather than certifying the M3 catalog',()=>{
- const errors=validateContent(currentContent());expect(errors).toContain('battle: 12/24 definitions');expect(errors).toContain('curse acquisition through events is not implemented');
-});
+it('passes the provisional catalog checks',()=>{expect(validateContent(currentContent())).toEqual([]);});
 it('detects injected duplicate IDs, broken references, missing tooltips, and invalid weights',()=>{
  const base=currentContent();const bad={...base,
   enemies:[...base.enemies,{...base.enemies[0],statsIndex:999}],
@@ -29,4 +27,17 @@ it('rejects invalid multi-enemy count tables and scaling',()=>{
  expect(errors).toContain('encounter size floor 2: invalid weights');
  expect(errors).toContain('encounter HP: invalid scaling');
  expect(errors).toContain('encounter attack: invalid scaling');
+});
+
+it('validates event IDs, safe exits, costs, references, and floor reachability',()=>{
+ const base=currentContent();const bad={...base,events:[{...base.events[0],id:'bad',floors:[],weight:0,choices:[{id:'only',label:'Risk',description:'Bad',cost:{gold:-1},effects:[{kind:'curse' as const,curseId:'unknown' as never}]}]}]};
+ const errors=validateContent(bad);
+ expect(errors).toContain('event bad: invalid weight');expect(errors).toContain('event bad: invalid floor pool');expect(errors).toContain('event bad: no unconditional safe exit');
+ expect(errors).toContain('event bad/only: invalid cost');expect(errors).toContain('event bad/only: unknown curse unknown');expect(errors).toContain('floor 1: no event');
+});
+
+it('detects missing procedural art, unreachable group sizes, and encounter budget excess',()=>{
+ const base=currentContent();const errors=validateContent({...base,art:{...base.art,event:'../ui/components/missing.svg'},encounterSizeWeights:[[100,0,0],[100,0,0],[100,0,0]],budgets:[{maxHp:1,maxAttack:1},...base.budgets.slice(1)]});
+ expect(errors).toContain('event: missing art renderer');expect(errors).toContain('encounters: groups of two and three must be reachable');
+ expect(errors.some(e=>e.includes('floor 1:')&&e.includes('exceeds encounter budget'))).toBe(true);
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRun, executeCommand } from '../engine';
 import { getLegalEnds } from '../chain';
 import { makeState, makeTile } from './helpers';
+import { CONFIG } from '../config';
 import { ENEMY_DEFS, makeEnemy } from '../enemies';
 import { migrateV1, migrateV2, deserializeState, serializeState } from '../save';
 import type { EngravingId } from '../engravings';
@@ -45,7 +46,7 @@ describe('engravings',()=>{
 it('scales difficulty and enforces the supplied unlock boundary',()=>{
   const s=createRun('x'); expect(executeCommand(s,{type:'START_RUN',seed:'x',difficulty:1}).events[0].type).toBe('COMMAND_REJECTED');
   expect(executeCommand(s,{type:'START_RUN',seed:'x',difficulty:1},1).state.difficulty).toBe(1);
-  const d=ENEMY_DEFS[0]; expect(makeEnemy(d,1,10).hp).toBe(makeEnemy(d,1).hp*2); expect(createRun('x',1)).not.toEqual(s);
+  const d=ENEMY_DEFS[0]; expect(makeEnemy(d,1,10).hp).toBe(Math.round(makeEnemy(d,1).hp*(1+10*CONFIG.difficultyHpPerLevel))); expect(createRun('x',1)).not.toEqual(s);
 });
 it('migrates v1 and v2 and round-trips v3',()=>{
   const s=createRun('save');const v2={...s,version:2};const migrated=migrateV2(JSON.stringify(v2));

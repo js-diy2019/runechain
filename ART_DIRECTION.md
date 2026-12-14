@@ -7,3 +7,5 @@ Tiles are procedural SVG, with standard arrangements for zero through six pips a
 Presentation effects use the event queue: tile snap, chain pulse, numeric damage, Block and Burn cues, boss/phase cards, death and run outcome banners. They are deliberately brief and never block commands. Instant, skip, application reduced motion, and system reduced-motion preference remove or flush motion. Sound is synthesized rather than downloaded: soft pulses for floor ambience, brighter notes for rewards, and low notes for damage. The user controls both buses and mute.
 
 This is a procedural first pass, not a claim of production-quality illustrations, animation direction or mastered music. Real-device readability, color-vision, audio and user playtesting remain to be validated.
+
+M5 adds ID-derived procedural SVG glyphs to event cards and relic displays. The `src/presentation/content-art.ts` manifest records which renderer provides each content category; the validator checks renderer paths and event animation descriptors. The glyphs are a placeholder-quality procedural treatment and have not been manually visually reviewed.

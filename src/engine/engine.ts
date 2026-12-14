@@ -2,8 +2,8 @@ import { createCurseTile, getCurse } from "./curses";
 import { ENGRAVINGS, getEngraving } from "./engravings";
 import { CONFIG } from "./config";
 import { createRngState, nextInt, pickWeighted, shuffle } from "./rng";
-import { generateTile } from "./tiles";
-import { orientTile, placeTile } from "./chain";
+import { canRemoveTile, generateTile } from "./tiles";
+import { getLegalEnds, orientTile, placeTile } from "./chain";
 import {
   applyFireReactionBonus,
   applyFrostBlockBonus,
@@ -15,6 +15,7 @@ import {
 import { drawRelicOffers } from "./relic-offers";
 import type { RelicPool } from "./relic-offers";
 import { createEnemy, ENEMY_DEFS, makeEnemy, updateIntent } from "./enemies";
+import { RUN_EVENTS, getRunEvent, eventChoiceProblem } from './run-events';
 import { generateMap, legalMapNodes } from "./map";
 import type { GameEvent } from "./events";
 import type {
@@ -160,6 +161,7 @@ export function executeCommand(state: RunState, command: GameCommand, unlockedDi
       break;
     case "REST_ACTION": restAction(next, command.action, command.tileId, events); break;
     case "CHOOSE_TREASURE": chooseTreasure(next, command.relicId, events); break;
+    case "CHOOSE_EVENT": chooseEvent(next,command.choiceId,command.tileId,events); break;
     case "CHOOSE_REWARD":
       chooseReward(next, command.rewardId, events);
       break;
@@ -238,6 +240,8 @@ function playTile(state: RunState, tileId: string, end: End, events: GameEvent[]
   }
 
   if (engraving?.goldOnPlay) gainGold(state, engraving.goldOnPlay, events);
+  if (engraving?.blockOnPlay) {state.player.block+=engraving.blockOnPlay;events.push({type:'BLOCK_GAINED',amount:engraving.blockOnPlay});}
+  if (engraving?.healOnPlay && state.player.hp>0) {const amount=Math.min(engraving.healOnPlay,state.player.maxHp-state.player.hp);state.player.hp+=amount;events.push({type:'PLAYER_HEALED',amount});}
   trigger(state, "tile_play", events);
   if (tile.engraving) trigger(state, "engraved_play", events);
   if (isFirstTile) trigger(state, "first_tile", events);
@@ -354,6 +358,14 @@ function endTurn(state: RunState, events: GameEvent[]): void {
     if(state.phase!=='combat')return;
   }
   if(state.enemies?.length)state.enemy=state.enemies[0];
+  // A permanently unmatched chain can otherwise lock combat when Block or
+  // healing outpaces enemy damage. Recycle it only when no unplayed tile in
+  // any pile could legally connect, not merely when the current hand is stuck.
+  if(state.chain.length && ![...state.hand,...state.deck,...state.discard].some(tile=>getLegalEnds(state.chain,tile).length)){
+    const ids=new Set(state.chain.map(tile=>tile.tileId));
+    const recovered=state.collection.filter(tile=>ids.has(tile.id));
+    state.discard.push(...recovered);state.chain=[];events.push({type:'CHAIN_RESET',count:recovered.length});
+  }
   state.turn += 1;events.push({type:'TURN_ENDED',turn:state.turn});
   const toDraw=CONFIG.handSize-state.hand.length;if(toDraw>0)drawTiles(state,toDraw,events);
   state.discardedThisTurn=false;trigger(state,'turn_start',events);
@@ -585,21 +597,48 @@ function chooseMapNode(s: RunState, nodeId: string, events: GameEvent[]) {
     s.phase='combat'; drawTiles(s,CONFIG.handSize,events);
     trigger(s,'combat_start',events); trigger(s,'turn_start',events);
     events.push({type:'COMBAT_STARTED',enemyName:s.enemy.name,enemyHp:s.enemy.hp,enemyAttack:s.enemy.attack,combatIndex:s.combatIndex,enemies:s.enemies.map(e=>({id:e.instanceId!,name:e.name,hp:e.hp,attack:e.attack}))});
+  } else if (node.type === 'event') {
+    const eligible=RUN_EVENTS.filter(e=>e.floors.includes(s.floor));
+    const unseen=eligible.filter(e=>!s.eventState.seenIds.includes(e.id));
+    const selection=pickWeighted(s.rngState,(unseen.length?unseen:eligible).map(e=>({item:e,weight:e.weight})));
+    s.rngState=selection.state;s.eventState.activeId=selection.value.id;
+    if(!s.eventState.seenIds.includes(selection.value.id))s.eventState.seenIds.push(selection.value.id);
+    s.phase='event';events.push({type:'EVENT_OPENED',eventId:selection.value.id,name:selection.value.name});
   } else if (node.type === 'shop') {
     s.phase='shop'; const relic = pickRelics(s,1,'shop')[0];
     s.shopOffers = (['tile','relic','remove','heal'] as const).map(kind=>({id:`shop-${kind}`,kind,price:CONFIG.shopPrices[kind],purchased:false,...(kind === 'relic' && relic ? {relicId:relic} : {})}));
   } else if (node.type === 'rest') { s.phase='rest'; }
   else { s.relicChoices=pickRelics(s,2); if (s.relicChoices.length) s.phase='treasure'; else completeNode(s,events); }
 }
+function chooseEvent(s:RunState,choiceId:string,tileId:string|undefined,events:GameEvent[]):void {
+  const def=getRunEvent(s.eventState.activeId);
+  const choice=def?.choices.find(c=>c.id===choiceId);
+  if(s.phase!=='event'||!def||!choice){reject(events,'CHOOSE_EVENT','Unknown event choice.');return;}
+  const problem=eventChoiceProblem(s,choice,tileId);
+  if(problem){reject(events,'CHOOSE_EVENT',problem);return;}
+  if(choice.effects.some(e=>e.kind==='remove_curse')&&!tileId){reject(events,'CHOOSE_EVENT','Choose an owned Blight.');return;}
+  const gold=choice.cost?.gold??0,hp=choice.cost?.hp??0;
+  if(gold){s.gold-=gold;events.push({type:'GOLD_SPENT',amount:gold});}
+  if(hp){s.player.hp-=hp;events.push({type:'PLAYER_DAMAGED',amount:hp,source:def.name});}
+  for(const effect of choice.effects){
+    switch(effect.kind){
+      case 'gold':gainGold(s,effect.amount,events);break;
+      case 'heal':{const amount=Math.min(effect.amount,s.player.maxHp-s.player.hp);s.player.hp+=amount;events.push({type:'PLAYER_HEALED',amount});break;}
+      case 'curse':{const tile=createCurseTile(`tile-${s.nextTileId++}`,effect.curseId);s.collection.push(tile);events.push({type:'CURSE_GAINED',tileId:tile.id,curseId:effect.curseId});break;}
+      case 'remove_curse':{const tile=s.collection.find(t=>t.id===tileId)!;removeTile(s,tile.id);events.push({type:'CURSE_REMOVED',tileId:tile.id,curseId:tile.curseId!});break;}
+    }
+  }
+  events.push({type:'EVENT_CHOSEN',eventId:def.id,choiceId});s.eventState.activeId=null;completeNode(s,events);
+}
 function removeTile(s: RunState, tileId?: string): boolean {
-  if (s.collection.length <= CONFIG.minDeckSize || !tileId) return false;
-  const index=s.collection.findIndex(t=>t.id===tileId); if (index<0) return false;
+  if (!tileId || !canRemoveTile(s.collection,tileId)) return false;
+  const index=s.collection.findIndex(t=>t.id===tileId);
   s.collection.splice(index,1); return true;
 }
 function buyShopItem(s: RunState, offerId: string, tileId: string | undefined, events: GameEvent[]) {
   const offer=s.shopOffers.find(o=>o.id===offerId);
   if (s.phase!=='shop' || !offer || offer.purchased || s.gold < offer.price || (offer.kind==='relic' && (!offer.relicId || s.relics.includes(offer.relicId)))) { reject(events,'BUY_SHOP_ITEM','Offer unavailable or insufficient gold.'); return; }
-  if (offer.kind==='remove' && !removeTile(s,tileId)) { reject(events,'BUY_SHOP_ITEM','Choose an owned tile; at least five must remain.'); return; }
+  if (offer.kind==='remove' && !removeTile(s,tileId)) { reject(events,'BUY_SHOP_ITEM','Choose an owned tile; at least five, including one playable tile, must remain.'); return; }
   s.gold-=offer.price; offer.purchased=true;
   if (offer.kind==='tile') { const g=generateTile(s.rngState,`tile-${s.nextTileId++}`); s.rngState=g.state; s.collection.push(g.tile); }
   if (offer.kind==='relic' && offer.relicId) gainRelic(s,offer.relicId,events);
@@ -608,7 +647,7 @@ function buyShopItem(s: RunState, offerId: string, tileId: string | undefined, e
 }
 function restAction(s: RunState, action: 'heal' | 'remove_tile', tileId: string | undefined, events: GameEvent[]) {
   if (s.phase!=='rest' || (action !== 'heal' && action !== 'remove_tile')) {reject(events,'REST_ACTION','Invalid rest action.');return;}
-  if (action==='remove_tile' && !removeTile(s,tileId)) {reject(events,'REST_ACTION','Choose an owned tile; at least five must remain.');return;}
+  if (action==='remove_tile' && !removeTile(s,tileId)) {reject(events,'REST_ACTION','Choose an owned tile; at least five, including one playable tile, must remain.');return;}
   if (action==='heal') s.player.hp=Math.min(s.player.maxHp,s.player.hp+Math.floor(s.player.maxHp*CONFIG.restHealFraction));
   completeNode(s,events);
 }

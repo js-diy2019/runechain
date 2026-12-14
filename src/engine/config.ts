@@ -36,16 +36,18 @@ export const CONFIG = {
   healRewardAmount: 10,
 
   maxDifficulty: 10,
-  difficultyHpPerLevel: 0.10,
-  difficultyAttackPerLevel: 0.05,
+  difficultyHpPerLevel: 0.05,
+  difficultyAttackPerLevel: 0.025,
   engravingDamage: 3,
   engravingGold: 10,
   echoFraction: 0.5,
   engravingOfferCount: 2,
+  engravingWard: 2, engravingHeal: 1,
   floors: 3,
   mapColumns: 5,
   mapRows: 3,
-  nodeWeights: { battle: 5, shop: 2, rest: 2, treasure: 2, elite: 2 },
+  nodeWeights: { battle: 5, shop: 2, rest: 2, treasure: 2, elite: 2, event: 2 },
+  eventValues: {smallGold:20,largeGold:45,smallHeal:10,largeHeal:20,smallCost:20,largeCost:35,hpCost:8},
   // Rarity weights are selected first, then a relic uniformly within that rarity.
   // Boss rewards use their own table; shops and ordinary rewards cannot roll boss relics.
   relicRarityWeights: {
@@ -88,11 +90,11 @@ export const CONFIG = {
   floorHpMultiplier: [1, 1.25, 1.5],
   floorAttackMultiplier: [1, 1.1, 1.2],
   // Indexed to definitions in enemies.ts. Phase patterns are attack multipliers.
-  regularStats: [[35,6],[32,7],[38,5],[36,6],[34,7],[40,5],[37,6],[33,7],[34,6],[36,5],[39,6],[32,8]],
-  regularPatterns: [[1,1.2],[1,0.8],[0.8,1.3,1],[1.2,0.9]],
-  eliteStats: [[55,8],[60,7],[52,9],[58,8],[62,7]],
-  bossStats: [[75,8],[90,9],[105,10],[100,11]],
-  bossPatterns: [[[1,1.2],[1.4,0.8]], [[1.1,0.9,1.2],[1.4,1]], [[1,1.3],[1.2,1.5,0.8]], [[1.2,0.8],[1.5,0.9]]],
+  regularStats: [[35,6],[32,7],[38,5],[36,6],[34,7],[40,5],[37,6],[33,7],[34,6],[36,5],[39,6],[32,8],[30,8],[42,5],[35,7],[38,6],[33,8],[41,5],[36,7],[34,6],[43,5],[31,8],[37,6],[40,6]],
+  regularPatterns: [[1,1.2],[1,0.8],[0.8,1.3,1],[1.2,0.9],[0.8,1.2],[1.1,0.9],[1,1.15,0.9],[0.9,1.2],[1.2,0.8],[0.85,1.15],[1,1.25,0.8],[1.1,1],[0.9,1.3],[1.15,0.85],[1,0.9,1.2],[0.8,1.1]],
+  eliteStats: [[55,8],[60,7],[52,9],[58,8],[62,7],[54,9],[64,7],[57,8]],
+  bossStats: [[75,8],[90,9],[105,10],[100,11],[78,9],[96,10]],
+  bossPatterns: [[[1,1.2],[1.4,0.8]], [[1.1,0.9,1.2],[1.4,1]], [[1,1.3],[1.2,1.5,0.8]], [[1.2,0.8],[1.5,0.9]], [[0.9,1.2],[1.3,1]], [[1.1,1,0.9],[1.5,0.8]]],
   // Weights for one, two, or three enemies; bosses stay solo until tuned.
   encounterSizeWeights: [[80,20,0],[65,30,5],[50,35,15]],
   encounterHpScale: [1,0.65,0.5],
@@ -101,6 +103,7 @@ export const CONFIG = {
   enemyDebuff: 2, enemySelfHeal: 4,
   newRelic: { firstBlock:3, engravedGold:3, richThreshold:100, richBlock:2, longChain:5, longBlock:1, killStrength:1, turnGold:1 },
   enemyGiftStrength: 1,
+  extraRelic: {small:1, medium:2, large:3, heal:2, gold:3, threshold:3},
   relicValues: { turnBlock: 2, killHeal: 3, tileBlock: 1, chainThreshold: 4, chainStrength: 1, goldBonus: 5, strengthBonus: 1, startStrength: 1, reactionGold: 2, healOnGain: 4 },
   logCap: 100,
 };

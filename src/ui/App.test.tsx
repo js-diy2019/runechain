@@ -36,7 +36,8 @@ it('starts, places a tile, auto-saves and continues after remount', () => {
     if (state.phase === 'map') {
       const nodes=legalMapNodes(state); const node=nodes.find(n=>n.type==='battle') ?? nodes[0];
       click(container.querySelector(`[aria-label="Column ${node.column+1}, row ${node.row+1}: ${node.type}"]`));
-    } else if (state.phase==='treasure') click(buttonWith(getRelicDef(state.relicChoices[0])!.name));
+    } else if (state.phase==='event') click(container.querySelector('[data-event-choice="leave"]'));
+    else if (state.phase==='treasure') click(buttonWith(getRelicDef(state.relicChoices[0])!.name));
     else if (state.phase==='rest') click(buttonWith('Rest and heal'));
     else if (state.phase==='shop') click(buttonWith('Leave shop'));
   }
@@ -93,6 +94,7 @@ it('plays the fixed three-floor victory replay through the UI', async () => {
         click(container.querySelectorAll('.hand-tile')[index]); click(buttonWith('Discard selected')); break;
       }
       case 'END_TURN': click(buttonWith('End turn')); break;
+      case 'CHOOSE_EVENT': click(container.querySelector(`[data-event-choice="${command.choiceId}"]${command.tileId?`[data-event-tile="${command.tileId}"]`:''}`)); break;
       case 'CHOOSE_REWARD': click(buttonWith(s.rewardChoices.find(r=>r.id===command.rewardId)!.label)); break;
       case 'CHOOSE_TREASURE': click(buttonWith(getRelicDef(command.relicId!)!.name)); break;
       case 'REST_ACTION': if(command.action==='heal') click(buttonWith('Rest and heal'));else {click(buttonWith('Remove a tile'));click(buttonWith(`Remove ${command.tileId}`));} break;
@@ -208,4 +210,12 @@ it('retains an invalid current save if quarantine storage fails',async()=>{
  const {V3_SAVE_KEY}=await import('../engine/save');localStorage.setItem(SAVE_KEY,'broken-current');localStorage.setItem(V3_SAVE_KEY,JSON.stringify({...createRun('legacy-retained'),version:3}));
  const real=Storage.prototype.setItem;vi.spyOn(Storage.prototype,'setItem').mockImplementation(function(this:Storage,key:string,value:string){if(key.includes('.quarantine'))throw new DOMException('quota','QuotaExceededError');return real.call(this,key,value);});
  render();expect(container.textContent).toContain('original was retained');expect(localStorage.getItem(SAVE_KEY)).toBe('broken-current');expect(localStorage.getItem(V3_SAVE_KEY)).not.toBeNull();
+});
+
+it('resumes an event and removes the chosen Blight through the UI',async()=>{
+  const {createCurseTile}=await import('../engine/curses');
+  const state=createRun('event-ui');state.phase='event';state.map[0].type='event';state.currentNodeId=state.map[0].id;state.eventState={activeId:'quiet-shrine',seenIds:['quiet-shrine']};state.collection.push(createCurseTile('tile-blight','ash-clog'));
+  localStorage.setItem(SAVE_KEY,JSON.stringify(state));render();click(buttonWith('Continue saved run'));
+  expect(container.textContent).toContain('Quiet Shrine');click(container.querySelector('[data-event-choice="cleanse"][data-event-tile="tile-blight"]'));
+  const saved=deserializeState(localStorage.getItem(SAVE_KEY)!)!;expect(saved.phase).toBe('map');expect(saved.collection.some(t=>t.id==='tile-blight')).toBe(false);
 });

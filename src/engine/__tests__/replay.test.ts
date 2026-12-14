@@ -13,5 +13,5 @@ it('replays a fixed complete run and matches the golden victory hash', () => {
   }
   expect(s.phase).toBe('victory');
   expect(s.floorsCleared).toBe(3);
-  expect(createHash('sha256').update(JSON.stringify(s)).digest('hex')).toBe('44c981e807b3734b4111510a1cd57c42dbae73b9a08345a56d39452e6c591de5');
+  expect(createHash('sha256').update(JSON.stringify(s)).digest('hex')).toBe('8bbc79dc8e5c1770e9595692d907f66498caeb22604d564c80c2b87e5b9522ea');
 });
