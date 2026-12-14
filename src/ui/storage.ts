@@ -16,5 +16,17 @@ export function readSettings(storage:Storage):Settings {
     return result;
   } catch {return {...defaultSettings};}
 }
-export function readHistory(storage:Storage):RunRecord[] { try {const v=JSON.parse(storage.getItem(HISTORY_KEY)??'[]');return Array.isArray(v)?v.filter(x=>x && typeof x.seed==='string' && typeof x.id==='string').slice(-50):[];}catch{return [];} }
+function isRecord(value:unknown):value is RunRecord {
+  if(!value || typeof value!=='object' || Array.isArray(value))return false;
+  const v=value as Record<string,unknown>;
+  const nonnegative=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+  return typeof v.id==='string' && typeof v.seed==='string' && typeof v.date==='string' &&
+    (v.outcome==='victory'||v.outcome==='defeat') && nonnegative(v.difficulty) &&
+    nonnegative(v.floorsCleared) && nonnegative(v.enemiesKilled) && nonnegative(v.goldEarned) &&
+    nonnegative(v.relicsCollected) && nonnegative(v.duration);
+}
+export function readHistory(storage:Storage):RunRecord[] { try {const v:unknown=JSON.parse(storage.getItem(HISTORY_KEY)??'[]');return Array.isArray(v)?v.filter(isRecord).slice(-50):[];}catch{return [];} }
+export function readSession(storage:Storage):{id:string;started:number}|null {
+  try {const value:unknown=JSON.parse(storage.getItem(SESSION_KEY)??'null');if(!value||typeof value!=='object'||Array.isArray(value))return null;const v=value as Record<string,unknown>;return typeof v.id==='string'&&typeof v.started==='number'&&Number.isFinite(v.started)&&v.started>=0?{id:v.id,started:v.started}:null;}catch{return null;}
+}
 export function appendHistory(storage:Storage, record:RunRecord):RunRecord[] {const history=readHistory(storage);if(!history.some(r=>r.id===record.id)) history.push(record);const result=history.slice(-50);storage.setItem(HISTORY_KEY,JSON.stringify(result));return result;}

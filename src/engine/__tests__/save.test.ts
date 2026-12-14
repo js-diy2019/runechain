@@ -35,3 +35,12 @@ describe("save/load", () => {
     expect(deserializeState(JSON.stringify(partial))).toBeNull();
   });
 });
+
+it('migrates a v3 combat to v4 without rerolling or losing its encounter', async () => {
+  const {migrateV3}=await import('../save');const original=createRun('v3-migration');original.phase='combat';original.enemy.hp=17;
+  const legacy={...original,version:3};const migrated=migrateV3(JSON.stringify(legacy));
+  expect(migrated.version).toBe(4);expect(migrated.contentVersion).toBe(1);expect(migrated.eventState).toEqual({activeId:null,seenIds:[]});
+  expect(migrated.rngState).toBe(original.rngState);expect(migrated.hand).toEqual(original.hand);expect(migrated.enemies).toHaveLength(1);expect(migrated.enemies![0].hp).toBe(17);
+  expect(deserializeState(serializeState(migrated))).toEqual(migrated);
+  expect(()=>migrateV3('{bad')).toThrow();expect(()=>migrateV3(JSON.stringify({...legacy,hand:null}))).toThrow();
+});

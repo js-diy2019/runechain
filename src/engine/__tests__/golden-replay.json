@@ -1,38 +1,13 @@
 {
-  "seed": "m3-golden-0",
+  "seed": "m5-alpha-1",
   "commands": [
     {
       "type": "CHOOSE_MAP_NODE",
       "nodeId": "f1-c0-r0"
     },
     {
-      "type": "PLAY_TILE",
-      "tileId": "tile-6",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-5",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-10",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-8",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-12",
-      "end": "left"
-    },
-    {
-      "type": "CHOOSE_REWARD",
-      "rewardId": "reward-relic"
+      "type": "CHOOSE_EVENT",
+      "choiceId": "leave"
     },
     {
       "type": "CHOOSE_MAP_NODE",
@@ -40,31 +15,56 @@
     },
     {
       "type": "REST_ACTION",
-      "action": "heal"
+      "action": "remove_tile",
+      "tileId": "tile-1"
     },
     {
       "type": "CHOOSE_MAP_NODE",
-      "nodeId": "f1-c2-r2"
+      "nodeId": "f1-c2-r1"
     },
     {
       "type": "CHOOSE_TREASURE",
-      "relicId": "guard-stone"
+      "relicId": "menders-needle"
     },
     {
       "type": "CHOOSE_MAP_NODE",
-      "nodeId": "f1-c3-r2"
+      "nodeId": "f1-c3-r1"
     },
     {
       "type": "CHOOSE_TREASURE",
-      "relicId": "strength-ring"
+      "relicId": "reaction-mint"
     },
     {
       "type": "CHOOSE_MAP_NODE",
-      "nodeId": "f1-c4-r1"
+      "nodeId": "f1-c4-r0"
     },
     {
-      "type": "CHOOSE_TREASURE",
-      "relicId": "frost-heart"
+      "type": "PLAY_TILE",
+      "tileId": "tile-11",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-6",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "CHOOSE_REWARD",
+      "rewardId": "reward-relic"
     },
     {
       "type": "CHOOSE_MAP_NODE",
@@ -72,62 +72,52 @@
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-12",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
       "tileId": "tile-7",
-      "end": "right"
-    },
-    {
-      "type": "DISCARD_TILE",
-      "tileId": "tile-8"
-    },
-    {
-      "type": "END_TURN"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-3",
-      "end": "right"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-2",
-      "end": "right"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-11",
-      "end": "right"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-4",
-      "end": "right"
-    },
-    {
-      "type": "DISCARD_TILE",
-      "tileId": "tile-5"
-    },
-    {
-      "type": "END_TURN"
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
       "tileId": "tile-8",
-      "end": "right"
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-2"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-5",
+      "end": "right",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
       "tileId": "tile-10",
-      "end": "right"
+      "end": "right",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-6",
-      "end": "right"
+      "tileId": "tile-4",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-9",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "right",
+      "targetId": "enemy-1"
     },
     {
       "type": "CHOOSE_REWARD",
@@ -135,62 +125,41 @@
     },
     {
       "type": "CHOOSE_TREASURE",
-      "relicId": "chain-forge"
+      "relicId": "rune-anvil"
     },
     {
       "type": "CHOOSE_MAP_NODE",
       "nodeId": "f2-c0-r0"
     },
     {
-      "type": "BUY_SHOP_ITEM",
-      "offerId": "shop-relic"
-    },
-    {
-      "type": "LEAVE_SHOP"
+      "type": "REST_ACTION",
+      "action": "remove_tile",
+      "tileId": "tile-2"
     },
     {
       "type": "CHOOSE_MAP_NODE",
-      "nodeId": "f2-c1-r1"
+      "nodeId": "f2-c1-r0"
     },
     {
-      "type": "PLAY_TILE",
-      "tileId": "tile-2",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-6",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-3",
-      "end": "right"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-5",
-      "end": "left"
-    },
-    {
-      "type": "CHOOSE_REWARD",
-      "rewardId": "reward-relic"
+      "type": "CHOOSE_EVENT",
+      "choiceId": "collect"
     },
     {
       "type": "CHOOSE_MAP_NODE",
       "nodeId": "f2-c2-r0"
     },
     {
-      "type": "CHOOSE_TREASURE",
-      "relicId": "victors-mark"
+      "type": "CHOOSE_EVENT",
+      "choiceId": "leave"
     },
     {
       "type": "CHOOSE_MAP_NODE",
       "nodeId": "f2-c3-r1"
     },
     {
-      "type": "CHOOSE_TREASURE",
-      "relicId": "battle-banner"
+      "type": "REST_ACTION",
+      "action": "remove_tile",
+      "tileId": "tile-3"
     },
     {
       "type": "CHOOSE_MAP_NODE",
@@ -198,30 +167,59 @@
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-1",
-      "end": "left"
+      "tileId": "tile-5",
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-3",
-      "end": "right"
+      "tileId": "tile-11",
+      "end": "left",
+      "targetId": "enemy-2"
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-6",
-      "end": "right"
+      "tileId": "tile-10",
+      "end": "left",
+      "targetId": "enemy-3"
     },
     {
       "type": "DISCARD_TILE",
-      "tileId": "tile-8"
+      "tileId": "tile-6"
     },
     {
       "type": "END_TURN"
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-11",
-      "end": "right"
+      "tileId": "tile-4",
+      "end": "left",
+      "targetId": "enemy-2"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-12"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-9",
+      "end": "right",
+      "targetId": "enemy-3"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-6",
+      "end": "right",
+      "targetId": "enemy-2"
     },
     {
       "type": "CHOOSE_REWARD",
@@ -233,40 +231,58 @@
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-6",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-9",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
       "tileId": "tile-5",
-      "end": "right"
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-3",
-      "end": "left"
-    },
-    {
-      "type": "DISCARD_TILE",
-      "tileId": "tile-4"
+      "tileId": "tile-11",
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
       "tileId": "tile-10",
-      "end": "left"
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-9",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "DISCARD_TILE",
+      "tileId": "tile-13"
     },
     {
       "type": "END_TURN"
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-11",
-      "end": "left"
+      "tileId": "tile-4",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-12",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-6",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-8",
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "CHOOSE_REWARD",
@@ -274,48 +290,24 @@
     },
     {
       "type": "CHOOSE_TREASURE",
-      "relicId": "hunters-salve"
+      "relicId": "battle-banner"
     },
     {
       "type": "CHOOSE_MAP_NODE",
       "nodeId": "f3-c0-r0"
     },
     {
-      "type": "PLAY_TILE",
-      "tileId": "tile-1",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-9",
-      "end": "right"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-5",
-      "end": "right"
-    },
-    {
-      "type": "CHOOSE_REWARD",
-      "rewardId": "reward-relic"
+      "type": "CHOOSE_EVENT",
+      "choiceId": "offer"
     },
     {
       "type": "CHOOSE_MAP_NODE",
       "nodeId": "f3-c1-r0"
     },
     {
-      "type": "PLAY_TILE",
-      "tileId": "tile-9",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-11",
-      "end": "left"
-    },
-    {
-      "type": "CHOOSE_REWARD",
-      "rewardId": "reward-relic"
+      "type": "REST_ACTION",
+      "action": "remove_tile",
+      "tileId": "tile-4"
     },
     {
       "type": "CHOOSE_MAP_NODE",
@@ -323,25 +315,15 @@
     },
     {
       "type": "CHOOSE_TREASURE",
-      "relicId": "long-chain"
+      "relicId": "treasury-aegis"
     },
     {
       "type": "CHOOSE_MAP_NODE",
       "nodeId": "f3-c3-r0"
     },
     {
-      "type": "PLAY_TILE",
-      "tileId": "tile-6",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-2",
-      "end": "left"
-    },
-    {
-      "type": "CHOOSE_REWARD",
-      "rewardId": "reward-relic"
+      "type": "CHOOSE_EVENT",
+      "choiceId": "search"
     },
     {
       "type": "CHOOSE_MAP_NODE",
@@ -349,13 +331,27 @@
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-1",
-      "end": "left"
+      "tileId": "tile-5",
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
-      "tileId": "tile-7",
-      "end": "right"
+      "tileId": "tile-11",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-9",
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "CHOOSE_REWARD",
@@ -368,26 +364,61 @@
     {
       "type": "PLAY_TILE",
       "tileId": "tile-7",
-      "end": "left"
-    },
-    {
-      "type": "PLAY_TILE",
-      "tileId": "tile-9",
-      "end": "left"
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
       "tileId": "tile-5",
-      "end": "left"
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-11",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-9",
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "PLAY_TILE",
       "tileId": "tile-12",
-      "end": "right"
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "END_TURN"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-10",
+      "end": "right",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-6",
+      "end": "left",
+      "targetId": "enemy-1"
+    },
+    {
+      "type": "PLAY_TILE",
+      "tileId": "tile-8",
+      "end": "left",
+      "targetId": "enemy-1"
     },
     {
       "type": "CHOOSE_REWARD",
-      "rewardId": "reward-tile"
+      "rewardId": "reward-relic"
+    },
+    {
+      "type": "CHOOSE_TREASURE",
+      "relicId": "victors-mark"
     }
   ]
 }

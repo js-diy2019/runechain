@@ -8,8 +8,8 @@ import {
 import { makeTile } from "./helpers";
 
 describe("relics", () => {
-  it("keeps the original three relics among eighteen", () => {
-    expect(RELIC_DEFS).toHaveLength(18);
+  it("keeps the original three relics among forty-two", () => {
+    expect(RELIC_DEFS).toHaveLength(42);
     expect(RELIC_DEFS.map(r=>r.id)).toEqual(expect.arrayContaining(["cinder-crown", "frost-heart", "heavy-pips"]));
   });
 

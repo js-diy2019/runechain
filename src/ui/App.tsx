@@ -7,9 +7,9 @@ import { animationFor } from '../presentation/registry';
 import { CONFIG } from '../engine/config';
 import { createRun, executeCommand } from '../engine/engine';
 import { getLegalEnds } from '../engine/chain';
-import { SAVE_KEY, V2_SAVE_KEY, LEGACY_SAVE_KEY, deserializeState, migrateV1, migrateV2, serializeState } from '../engine/save';
+import { SAVE_KEY, V3_SAVE_KEY, V2_SAVE_KEY, LEGACY_SAVE_KEY, deserializeState, migrateV1, migrateV2, migrateV3, serializeState } from '../engine/save';
 import { ENGRAVINGS, getEngraving } from '../engine/engravings';
-import { SETTINGS_KEY, SESSION_KEY, readSettings, readHistory, appendHistory, defaultSettings } from './storage';
+import { SETTINGS_KEY, SESSION_KEY, readSettings, readHistory, appendHistory, readSession, defaultSettings } from './storage';
 import type { Settings, RunRecord } from './storage';
 import { getRelicDef } from '../engine/relics';
 import type { GameCommand, RunState } from '../engine/types';
@@ -18,6 +18,8 @@ import { Hand } from './components/Hand';
 import { EnemyPanel } from './components/EnemyPanel';
 import { RewardScreen } from './components/RewardScreen';
 import { CombatLog } from './components/CombatLog';
+import { ContentGlyph } from './components/ContentGlyph';
+import { EventScreen } from './components/EventScreen';
 import { MapScreen } from './components/MapScreen';
 import { Tutorial } from './components/Tutorial';
 import { DeckViewer } from './components/DeckViewer';
@@ -31,27 +33,31 @@ function randomSeed(): string {
 }
 function readSaved(): {state:RunState|null; notice:string} {
   try {
-    let warning = '';
-    const v2=localStorage.getItem(SAVE_KEY);
-    if (v2) {
-      const state=deserializeState(v2);
-      if(state) return {state,notice:''};
-      localStorage.removeItem(SAVE_KEY); warning='Invalid v3 save was cleared. ';
+    const warnings:string[]=[];
+    const candidates=[{key:SAVE_KEY,migrate:null},{key:V3_SAVE_KEY,migrate:migrateV3},{key:V2_SAVE_KEY,migrate:migrateV2},{key:LEGACY_SAVE_KEY,migrate:migrateV1}];
+    for(const {key,migrate} of candidates){
+      const raw=localStorage.getItem(key);if(raw===null)continue;
+      let state:RunState|null=null;
+      try {state=migrate?migrate(raw):deserializeState(raw);} catch { /* quarantine below */ }
+      if(!state){
+        try {
+          let backup=`${key}.quarantine`,n=1;
+          while(localStorage.getItem(backup)!==null)backup=`${key}.quarantine.${n++}`;
+          localStorage.setItem(backup,raw);localStorage.removeItem(key);
+          warnings.push(`Invalid save was quarantined as ${backup}.`);
+        } catch { warnings.push('Invalid save could not be quarantined; the original was retained.');if(key===SAVE_KEY)return {state:null,notice:warnings.join(' ')}; }
+        continue;
+      }
+      if(migrate){
+        try {localStorage.setItem(SAVE_KEY,serializeState(state));localStorage.removeItem(key);warnings.push('Your previous save was migrated.');}
+        catch {warnings.push('Save migrated in memory, but storage is unavailable; the old save was retained.');}
+      }
+      return {state,notice:warnings.join(' ')};
     }
-    const v2old=localStorage.getItem(V2_SAVE_KEY);
-    const old=v2old ?? localStorage.getItem(LEGACY_SAVE_KEY);
-    const legacyKey=v2old ? V2_SAVE_KEY : LEGACY_SAVE_KEY;
-    if (old) {
-      let state: RunState;
-      try { state=v2old ? migrateV2(old) : migrateV1(old); }
-      catch { localStorage.removeItem(legacyKey); return {state:null,notice:warning+'The old save could not be migrated and was cleared.'}; }
-      try { localStorage.setItem(SAVE_KEY,serializeState(state)); localStorage.removeItem(legacyKey); }
-      catch { return {state,notice:warning+'Save migrated in memory, but storage is unavailable; the old save was retained.'}; }
-      return {state,notice:warning+'Your previous save was migrated.'};
-    }
-    return {state:null,notice:warning};
+    return {state:null,notice:warnings.join(' ')};
   } catch {return {state:null,notice:'Browser storage is unavailable.'};}
 }
+
 export default function App() {
   const [seed, setSeed] = useState(randomSeed);
   const [queue] = useState(()=>new PresentationQueue());
@@ -70,9 +76,10 @@ export default function App() {
   const initialized = useRef(false);
   const [state, setState] = useState<RunState | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedTarget,setSelectedTarget]=useState<string|null>(null);
   const [deckMode,setDeckMode] = useState<null|'view'|'shop'|'rest'|'engrave'>(null);
   const [notice, setNotice] = useState('');
-  useEffect(() => { if (!initialized.current) { initialized.current = true; const initial = readSaved(); setSaved(initial.state); setNotice(initial.notice); try {setSettings(readSettings(localStorage)); setHistory(readHistory(localStorage)); const raw=localStorage.getItem(SESSION_KEY); if(raw) session.current=JSON.parse(raw);} catch { /* storage is optional */ } } }, []);
+  useEffect(() => { if (!initialized.current) { initialized.current = true; const initial = readSaved(); setSaved(initial.state); setNotice(initial.notice); try {setSettings(readSettings(localStorage)); setHistory(readHistory(localStorage)); session.current=readSession(localStorage);} catch { /* storage is optional */ } } }, []);
   useEffect(()=>{ document.documentElement.classList.toggle('large-text',settings.largeText);document.documentElement.classList.toggle('reduced-motion',settings.reducedMotion); },[settings]);
   useEffect(()=>queue.subscribe(setCue),[queue]);
   useEffect(()=>{if(state)audio.current?.setFloor(state.floor);},[state]);
@@ -89,6 +96,7 @@ export default function App() {
   function updateSettings(next:Settings) { setSettings(next); try {localStorage.setItem(SETTINGS_KEY,JSON.stringify(next));} catch {setNotice('Could not save settings.');} }
   async function copySeed(value:string) { setSeed(value); try {if (!navigator.clipboard?.writeText) throw new Error('unavailable'); await navigator.clipboard.writeText(value);setManualCopy(null);} catch {setManualCopy(value);} }
   function dispatch(command: GameCommand) {
+    const warnings:string[]=[];
     const result = executeCommand(state ?? createRun(command.type === 'START_RUN' || command.type === 'RESTART_RUN' ? command.seed : seed), command, settings.unlockedDifficulty);
     if ((command.type==='START_RUN' || command.type==='RESTART_RUN') && !result.events.some(e=>e.type==='COMMAND_REJECTED')) {
       session.current={id:`${Date.now()}-${Math.random().toString(36).slice(2)}`,started:Date.now()};
@@ -97,17 +105,18 @@ export default function App() {
     if (state && state.phase!=='victory' && state.phase!=='defeat' && (result.state.phase==='victory' || result.state.phase==='defeat')) {
       const run=session.current ?? {id:`${Date.now()}-${Math.random()}`,started:Date.now()};
       const record:RunRecord={id:run.id,seed:result.state.seed,difficulty:result.state.difficulty,floorsCleared:result.state.floorsCleared,enemiesKilled:result.state.enemiesKilled,goldEarned:result.state.goldEarned,relicsCollected:result.state.relics.length,outcome:result.state.phase,date:new Date().toISOString(),duration:Math.max(0,Date.now()-run.started)};
-      try {setHistory(appendHistory(localStorage,record));} catch {setNotice('Could not save run history.');}
+      try {setHistory(appendHistory(localStorage,record));} catch {warnings.push('Could not save run history.');}
       const next={...settings,unlockedDifficulty:result.state.phase==='victory'?Math.min(CONFIG.maxDifficulty,Math.max(settings.unlockedDifficulty,result.state.difficulty+1)):settings.unlockedDifficulty,bestFloors:Math.max(settings.bestFloors,result.state.floorsCleared),bestKills:Math.max(settings.bestKills,result.state.enemiesKilled)};
-      updateSettings(next);
+      setSettings(next);
+      try {localStorage.setItem(SETTINGS_KEY,JSON.stringify(next));} catch {warnings.push('Could not save settings.');}
     }
     present(result.events);
     setState(result.state);
     const rejected = result.events.find(e => e.type === 'COMMAND_REJECTED');
-    setNotice(rejected?.type === 'COMMAND_REJECTED' ? rejected.reason : '');
     if (!rejected) { setSelected(null); setDeckMode(null); setEngraveTile(null); }
     try { localStorage.setItem(SAVE_KEY, serializeState(result.state)); setSaved(result.state); }
-    catch { setNotice('Could not save locally. Your progress may not survive a refresh.'); }
+    catch { warnings.push('Could not save locally. Your progress may not survive a refresh.'); }
+    setNotice([rejected?.type === 'COMMAND_REJECTED' ? rejected.reason : '', ...warnings].filter(Boolean).join(' '));
   }
   if (!state && screen==='tutorial') return <Tutorial onFinish={()=>{queue.skip();updateSettings({...settings,tutorialComplete:true});setScreen('start');}} onEvents={present} cue={cue} onSkipAnimations={()=>queue.skip()}/>;
   if (!state) return <main className="start"><div className="start-card"><span className="eyebrow">A DOMINO DECKBUILDER · VERTICAL SLICE</span><h1>Runechain</h1>
@@ -115,29 +124,31 @@ export default function App() {
     {manualCopy!==null && <label>Copy seed manually <input value={manualCopy} readOnly onFocus={e=>e.currentTarget.select()}/></label>}{notice && <p role="alert" className="notice">{notice}</p>}</div></main>;
   const tile = state.hand.find(t => t.id === selected);
   const legalEnds = state.phase === 'combat' && tile ? getLegalEnds(state.chain, tile) : [];
+  const targetId=state.enemies?.find(e=>e.instanceId===selectedTarget)?.instanceId ?? state.enemies?.[0]?.instanceId;
   const relicChoices = state.relicChoices.map(id=>getRelicDef(id)).filter(r=>r!==undefined);
   return <main className={`app presentation-${cue?.kind ?? 'idle'}`} onKeyDown={e=>{
-    if (state.phase!=='combat' || deckMode || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+    if (state.phase!=='combat' || deckMode || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLElement && e.target.isContentEditable)) return;
     if (e.key.toLowerCase()==='e') {e.preventDefault();dispatch({type:'END_TURN'});}
     else if (e.key.toLowerCase()==='d' && selected && !state.discardedThisTurn) {e.preventDefault();dispatch({type:'DISCARD_TILE',tileId:selected});}
     else if (e.key==='ArrowRight' || e.key==='ArrowLeft') {
       const target=e.target as HTMLElement;
-      const selector=target.classList.contains('hand-tile')?'.hand-tile':target.classList.contains('end')?'.end:not(:disabled)':null;
+      const selector=target.classList.contains('hand-tile')?'.hand-tile':target.classList.contains('end')?'.end:not(:disabled)':target.classList.contains('enemy-target')?'.enemy-target':null;
       if (selector) {const buttons=[...e.currentTarget.querySelectorAll<HTMLButtonElement>(selector)]; const index=buttons.indexOf(target as HTMLButtonElement);if(index>=0&&buttons.length){e.preventDefault();buttons[(index+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length].focus();}}
     }
   }}><Suspense fallback={null}><FloorScene floor={state.floor}/></Suspense><header><div><span className="eyebrow">VERTICAL SLICE · SEEDED RUN</span><h1>Runechain</h1></div><div className="header-right"><button onClick={()=>queue.skip()}>Skip animations</button><span>Seed: {state.seed || '(empty)'}</span><button onClick={()=>setDeckMode('view')}>Deck ({state.collection.length})</button><button onClick={() => { if (window.confirm('Restart this run with the same seed?')) dispatch({type:'RESTART_RUN',seed:state.seed}); }}>Restart</button></div></header>
     <div className="run-summary">Floor {state.floor} · Ascension {state.difficulty} · HP {state.player.hp}/{state.player.maxHp} · Block {state.player.block} · Strength {state.player.strength} · Gold {state.gold}</div>
-    <details className="help"><summary>Rules & status help</summary><p>HP: reaching zero ends the run. Block absorbs the next attack. Strength adds tile damage. Weakness subtracts from your next tile.</p><p>▲ Fire: damage and Burn. ■ Frost: Block. ◆ Arcane: draw. ● Void: damage and HP cost. ⬡ Neutral: no reaction.</p><p>Map: B battle, E elite, S shop, R rest, T treasure. Use Tab and Enter; arrow keys move within hand or chain ends. E ends turn, D discards.</p></details>
-    <div className="relics"><strong>Relics:</strong> {state.relics.length ? state.relics.map(id => {const r = getRelicDef(id); return <details key={id} className="tip"><summary title={r?.description}>{r?.name ?? id}</summary><p>{r?.description}</p></details>;}) : <span>None yet</span>}</div>
+    <details className="help"><summary>Rules & status help</summary><p>HP: reaching zero ends the run. Block absorbs the next attack. Strength adds tile damage. Weakness subtracts from your next tile.</p><p>▲ Fire: damage and Burn. ■ Frost: Block. ◆ Arcane: draw. ● Void: damage and HP cost. ⬡ Neutral: no reaction.</p><p>Map: B battle, E elite, S shop, R rest, T treasure, ? event. Use Tab and Enter; arrow keys move within hand or chain ends. E ends turn, D discards.</p></details>
+    <div className="relics"><strong>Relics:</strong> {state.relics.length ? state.relics.map(id => {const r = getRelicDef(id); return <details key={id} className="tip"><summary title={r?.description}><ContentGlyph kind="relic" id={id}/>{r?.name ?? id}</summary><p>{r?.description}</p></details>;}) : <span>None yet</span>}</div>
     {(['map','shop','rest','treasure','engrave'] as const).includes(state.phase as 'map'|'shop'|'rest'|'treasure'|'engrave') && !settings.hintsSeen.includes(state.phase) && <aside className="hint"><p>{({map:'Choose a highlighted node and follow its connections.',shop:'Spend gold on single-use offers or leave.',rest:'Choose one heal or tile removal.',treasure:'Choose an unowned relic.',engrave:'Choose an unengraved tile, then an offered engraving.'} as Record<string,string>)[state.phase]}</p><button onClick={()=>updateSettings({...settings,hintsSeen:[...settings.hintsSeen,state.phase]})}>Got it</button></aside>}
     {state.phase==='map' && <MapScreen state={state} onChoose={nodeId=>dispatch({type:'CHOOSE_MAP_NODE',nodeId})}/>}
-    {state.phase === 'combat' && <><EnemyPanel state={state}/><ChainView chain={state.chain} legalEnds={legalEnds} onPlace={end => {if(selected) dispatch({type:'PLAY_TILE',tileId:selected,end});}}/><Hand tiles={state.hand} selected={selected} onSelect={id => setSelected(id === selected ? null : id)}/>{tile?.engraving && <details className="help"><summary>Engraving: {getEngraving(tile.engraving)?.name}</summary><p>{getEngraving(tile.engraving)?.description}</p></details>}<div className="controls"><button className="primary" onClick={() => dispatch({type:'END_TURN'})}>End turn</button><button disabled={!selected || state.discardedThisTurn} onClick={() => selected && dispatch({type:'DISCARD_TILE',tileId:selected})}>Discard selected & draw</button><span className="muted">{state.discardedThisTurn ? 'Discard used this turn' : 'One discard per turn'}</span></div></>}
+    {state.phase === 'event' && <EventScreen state={state} onChoose={(choiceId,tileId)=>dispatch({type:'CHOOSE_EVENT',choiceId,tileId})}/>}
+    {state.phase === 'combat' && <><EnemyPanel state={state} targetId={targetId} onTarget={state.enemies?setSelectedTarget:undefined}/><ChainView chain={state.chain} legalEnds={legalEnds} onPlace={end => {if(selected) dispatch({type:'PLAY_TILE',tileId:selected,end,...(targetId?{targetId}:{})});}}/><Hand tiles={state.hand} selected={selected} onSelect={id => setSelected(id === selected ? null : id)}/>{tile?.engraving && <details className="help"><summary>Engraving: {getEngraving(tile.engraving)?.name}</summary><p>{getEngraving(tile.engraving)?.description}</p></details>}<div className="controls"><button className="primary" onClick={() => dispatch({type:'END_TURN'})}>End turn</button><button disabled={!selected || state.discardedThisTurn} onClick={() => selected && dispatch({type:'DISCARD_TILE',tileId:selected})}>Discard selected & draw</button><span className="muted">{state.discardedThisTurn ? 'Discard used this turn' : 'One discard per turn'}</span></div></>}
     {state.phase === 'reward' && <><ChainView chain={state.chain} legalEnds={[]} onPlace={() => {}}/><RewardScreen choices={state.rewardChoices} canEngrave={state.collection.some(t=>!t.engraving)} onChoose={rewardId => dispatch({type:'CHOOSE_REWARD',rewardId})}/></>}
     <details className="help"><summary>Engraving guide</summary>{ENGRAVINGS.map(e=><p key={e.id}><strong>{e.name}:</strong> {e.description}</p>)}</details>
     {state.phase === 'engrave' && <section className="reward"><h2>Engrave a tile</h2><p>First choose an unengraved tile, then an engraving.</p><button onClick={()=>setDeckMode('engrave')}>{engraveTile ? `Tile ${engraveTile} selected` : 'Choose tile'}</button><div className="reward-list">{state.engravingChoices.map(id=>{const e=getEngraving(id)!;return <button key={id} disabled={!engraveTile} onClick={()=>engraveTile && dispatch({type:'ENGRAVE_TILE',tileId:engraveTile,engravingId:id})}><strong>{e.name}</strong><span>{e.description}</span></button>})}</div></section>}
-    {state.phase === 'shop' && <section className="reward"><h2>Shop · {state.gold} gold</h2><div className="reward-list">{state.shopOffers.map(o=> <button key={o.id} disabled={o.purchased || state.gold<o.price || (o.kind==='relic' && !o.relicId) || (o.kind==='remove' && state.collection.length<=CONFIG.minDeckSize)} onClick={()=>o.kind==='remove'?setDeckMode('shop'):dispatch({type:'BUY_SHOP_ITEM',offerId:o.id})}><strong>{o.kind==='relic' ? getRelicDef(o.relicId ?? '')?.name ?? 'All relics owned' : o.kind==='remove'?'Remove a tile':o.kind==='heal'?`Heal ${CONFIG.shopHeal} HP`:'New random tile'}</strong><span>{o.purchased?'Purchased':`${o.price} gold`}</span>{o.kind==='relic' && o.relicId && <span>{getRelicDef(o.relicId)?.description}</span>}</button>)}</div><div className="controls"><button onClick={()=>dispatch({type:'LEAVE_SHOP'})}>Leave shop</button></div></section>}
+    {state.phase === 'shop' && <section className="reward"><h2>Shop · {state.gold} gold</h2><div className="reward-list">{state.shopOffers.map(o=> <button key={o.id} disabled={o.purchased || state.gold<o.price || (o.kind==='relic' && !o.relicId) || (o.kind==='remove' && state.collection.length<=CONFIG.minDeckSize)} onClick={()=>o.kind==='remove'?setDeckMode('shop'):dispatch({type:'BUY_SHOP_ITEM',offerId:o.id})}><strong>{o.kind==='relic' ? getRelicDef(o.relicId ?? '')?.name ?? 'No relic available' : o.kind==='remove'?'Remove a tile':o.kind==='heal'?`Heal ${CONFIG.shopHeal} HP`:'New random tile'}</strong><span>{o.purchased?'Purchased':`${o.price} gold`}</span>{o.kind==='relic' && o.relicId && <span>{getRelicDef(o.relicId)?.description} · {getRelicDef(o.relicId)?.rarity}</span>}</button>)}</div><div className="controls"><button onClick={()=>dispatch({type:'LEAVE_SHOP'})}>Leave shop</button></div></section>}
     {state.phase === 'rest' && <section className="reward"><h2>Rest site</h2><p>Choose one: heal {CONFIG.restHealFraction * 100}% of maximum HP, or remove a tile.</p><div className="controls"><button onClick={()=>dispatch({type:'REST_ACTION',action:'heal'})}>Rest and heal</button><button disabled={state.collection.length<=CONFIG.minDeckSize} onClick={()=>setDeckMode('rest')}>Remove a tile</button></div></section>}
-    {(state.phase==='treasure' || state.phase==='relic_choice') && <section className="reward"><h2>{state.phase==='treasure'?'Treasure':'Bonus relic'}</h2><p>Choose one relic.</p><div className="reward-list">{relicChoices.map(r=><button key={r.id} onClick={()=>dispatch({type:'CHOOSE_TREASURE',relicId:r.id})}><strong>{r.name}</strong><span>{r.description}</span></button>)}</div></section>}
+    {(state.phase==='treasure' || state.phase==='relic_choice') && <section className="reward"><h2>{state.phase==='treasure'?'Treasure':'Bonus relic'}</h2><p>Choose one relic.</p><div className="reward-list">{relicChoices.map(r=><button key={r.id} onClick={()=>dispatch({type:'CHOOSE_TREASURE',relicId:r.id})}><ContentGlyph kind="relic" id={r.id}/><strong>{r.name}</strong><span>{r.description}</span><span>Rarity: {r.rarity}</span></button>)}</div></section>}
     {(state.phase === 'defeat' || state.phase === 'victory') && <section className="reward"><span className="eyebrow">RUN OVER</span><h2>{state.phase==='victory'?'Victory':'Defeat'}</h2><p>Floors cleared: {state.floorsCleared} · Enemies killed: {state.enemiesKilled} · Gold earned: {state.goldEarned} · Relics collected: {state.relics.length}</p><button onClick={()=>void copySeed(state.seed)}>Copy seed</button>{manualCopy!==null && <label>Copy seed manually <input value={manualCopy} readOnly onFocus={e=>e.currentTarget.select()}/></label>}<button className="primary" onClick={() => dispatch({type:'RESTART_RUN',seed:state.seed,difficulty:state.difficulty})}>Restart with same seed</button><button onClick={() => { setState(null); setSeed(randomSeed()); }}>Back to start</button></section>}
     <div className="presentation-stage" aria-live="polite" aria-atomic="true">{cue && <div key={`${cue.kind}-${cue.label}`} className={`presentation-cue cue-${cue.kind}`}>{cue.label}</div>}</div>
     {notice && <p role="alert" className="notice">{notice}</p>}<CombatLog events={state.log}/>

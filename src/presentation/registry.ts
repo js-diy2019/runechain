@@ -12,10 +12,18 @@ export function animationFor(event: GameEvent): AnimationDescriptor {
     case 'REACTION': return {kind:'reaction',label:`${event.element.toUpperCase()} reaction`,duration:300,sound:`reaction-${event.element}`};
     case 'ENEMY_DAMAGED': return {kind:'damage',label:`−${event.amount}`,duration:260,sound:'damage'};
     case 'PLAYER_DAMAGED': return {kind:'damage',label:`You −${event.amount}`,duration:260,sound:'damage'};
+    case 'EVENT_OPENED': return {kind:'notice',label:event.name,duration:250};
+    case 'EVENT_CHOSEN': return {kind:'notice',label:'Choice made',duration:180};
+    case 'CURSE_REMOVED': return {kind:'reaction',label:'Blight removed',duration:250,sound:'reward'};
+    case 'PLAYER_HEALED': return {kind:'notice',label:`+${event.amount} HP`,duration:200};
+    case 'GOLD_SPENT': return {kind:'notice',label:`−${event.amount} gold`,duration:150};
     case 'BLOCK_GAINED': return {kind:'block',label:`+${event.amount} Block`,duration:220,sound:'block'};
     case 'BURN_APPLIED': return {kind:'burn',label:`Burn ${event.stacks}`,duration:180,sound:'burn'};
     case 'BURN_TICKED': return {kind:'burn',label:`Burn −${event.damage}`,duration:260,sound:'burn'};
     case 'TILE_DRAWN': return {kind:'notice',label:`Draw ${event.count}`,duration:150};
+    case 'CURSE_GAINED': return {kind:'reaction',label:'Blight gained',duration:250,sound:'invalid'};
+    case 'CURSE_TRIGGERED': return {kind:'reaction',label:'Blight triggered',duration:250,sound:'invalid'};
+    case 'CHAIN_RESET': return {kind:'notice',label:'No matches remain — chain recycled',duration:300};
     case 'TILE_DISCARDED': return {kind:'snap',label:'Discard',duration:180,sound:'tile'};
     case 'ENEMY_ATTACKED': return {kind:'damage',label:`${event.damage} damage · ${event.blocked} blocked`,duration:300,sound:event.blocked?'block':'damage'};
     case 'TURN_ENDED': return {kind:'notice',label:`Turn ${event.turn}`,duration:180};

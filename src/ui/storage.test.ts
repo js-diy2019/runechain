@@ -13,3 +13,11 @@ it('migrates v1 settings without touching the run save',async()=>{
   const {LEGACY_SETTINGS_KEY}=await import('./storage');localStorage.setItem(LEGACY_SETTINGS_KEY,JSON.stringify({unlockedDifficulty:4,largeText:true}));localStorage.setItem(SAVE_KEY,'unchanged');
   const migrated=readSettings(localStorage);expect(migrated.unlockedDifficulty).toBe(4);expect(migrated.largeText).toBe(true);expect(migrated.animationSpeed).toBe('1x');expect(migrated.tutorialComplete).toBe(false);expect(localStorage.getItem(SETTINGS_KEY)).not.toBeNull();expect(localStorage.getItem(SAVE_KEY)).toBe('unchanged');
 });
+it('ignores malformed history records and corrupt session data independently',async()=>{
+  const {HISTORY_KEY,SESSION_KEY,readSession}=await import('./storage');
+  const valid={id:'good',seed:'seed',difficulty:1,floorsCleared:2,enemiesKilled:3,goldEarned:10,relicsCollected:1,outcome:'victory',date:'today',duration:100};
+  localStorage.setItem(SAVE_KEY,'untouched');localStorage.setItem(HISTORY_KEY,JSON.stringify([valid,{id:'bad',seed:'seed',duration:'bogus'},null,[]]));
+  localStorage.setItem(SESSION_KEY,JSON.stringify({id:'bad',started:'not a time'}));
+  expect(readHistory(localStorage)).toEqual([valid]);expect(readSession(localStorage)).toBeNull();expect(localStorage.getItem(SAVE_KEY)).toBe('untouched');
+  localStorage.setItem(SESSION_KEY,JSON.stringify({id:'ok',started:100}));expect(readSession(localStorage)).toEqual({id:'ok',started:100});
+});
