@@ -19,3 +19,18 @@
 
 .content-glyph { width: 2.5rem; height: 2.5rem; vertical-align: middle; fill: none; stroke: var(--gold, #d8b970); stroke-width: 2; flex-shrink: 0; }
 .glyph-event { width: 4rem; height: 4rem; }
+
+.codex label{display:block;margin:.75rem 0 .3rem}.codex input{width:min(100%,25rem);padding:.6rem;background:var(--color-6);color:var(--art-ink);border:1px solid var(--color-14);border-radius:5px}.codex details{margin:.75rem 0}.codex summary{cursor:pointer}.codex ul{padding-left:1.4rem}.codex li{margin:.5rem 0;overflow-wrap:anywhere}
+
+/* Allow controls and grid children to reflow when text is enlarged. */
+.start{grid-template-columns:minmax(0,1fr)}
+.start-card{min-width:0;justify-self:center;overflow-wrap:anywhere}
+.seed-row{flex-wrap:wrap}
+.seed-row input{flex:1 1 10rem}
+button{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:400px){
+  header{flex-wrap:wrap}
+  header .header-right{max-width:100%;align-items:flex-start}
+  .status-row{grid-template-columns:minmax(0,1fr)}
+  .status-row .status:last-child{grid-column:auto}
+}

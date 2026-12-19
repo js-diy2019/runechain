@@ -11,7 +11,8 @@
     "simulate": "tsx src/tools/simulate.ts",
     "test:e2e": "playwright test",
     "validate:content": "tsx src/tools/validate-content.ts",
-    "simulate:v2": "tsx src/tools/simulate-v2.ts"
+    "simulate:v2": "tsx src/tools/simulate-v2.ts",
+    "verify:saves": "tsx src/tools/verify-save-continuity.ts"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -23,6 +24,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
     "jsdom": "^31.3.0",
     "tsx": "^4.23.16",
     "typescript": "~5.6.3",

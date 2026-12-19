@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "seedScheme": "<seed>-<difficulty>-<archetype>-<index>",
+  "options": {
+    "runsPerCell": 25,
+    "seed": "m6-continuity",
+    "difficulties": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "archetypes": [
+      "aggressive",
+      "defensive",
+      "economy",
+      "elemental",
+      "engraver",
+      "survival"
+    ]
+  },
+  "rulesFingerprint": "e664c61508f9cc6b9d3fc7b7f57febb73add75b8033660794a637fb408e302aa",
+  "verifierFingerprint": "84530648860a4063657d90ca1dd5c718ebfac21c256a90bd55b50bfaf05e9a26",
+  "runs": 1650,
+  "checkpoints": 145895,
+  "phases": {
+    "map": 24501,
+    "treasure": 6414,
+    "combat": 90405,
+    "reward": 6499,
+    "event": 4644,
+    "relic_choice": 3254,
+    "victory": 588,
+    "shop": 4884,
+    "defeat": 1062,
+    "rest": 2995,
+    "engrave": 649
+  },
+  "violations": 0,
+  "samples": []
+}

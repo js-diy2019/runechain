@@ -5,7 +5,7 @@ import type { GameCommand } from '../src/engine/types';
 import { createRun } from '../src/engine/engine';
 const replay=JSON.parse(readFileSync(new URL('../src/engine/__tests__/golden-replay.json',import.meta.url),'utf8')) as {seed:string;commands:GameCommand[]};
 const SAVE='runechain.save.v4';
-const SETTINGS='runechain.settings.v2';
+const SETTINGS='runechain.settings.v3';
 
 test('tutorial teaches all steps and completion survives reload',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Learn to play'}).click();
@@ -28,7 +28,7 @@ async function runReplay(page:Page,speed:'1x'|'instant'){
  for(const c of replay.commands){
   const s=JSON.parse((await page.evaluate(key=>localStorage.getItem(key),SAVE))!);
   switch(c.type){
-   case 'CHOOSE_MAP_NODE': {const n=s.map.find((x:{id:string})=>x.id===c.nodeId);await page.getByRole('button',{name:`Column ${n.column+1}, row ${n.row+1}: ${n.type}`}).click();break;}
+   case 'CHOOSE_MAP_NODE': {const n=s.map.find((x:{id:string})=>x.id===c.nodeId);await page.locator(`[data-node-id="${n.id}"]`).click();break;}
    case 'PLAY_TILE': {const i=s.hand.findIndex((x:{id:string})=>x.id===c.tileId);if(c.targetId)await page.locator(`[data-enemy-id="${c.targetId}"]`).click();await page.locator('.hand-tile').nth(i).click();await page.getByRole('button',{name:c.end==='left'?'Place left':'Place right'}).click();break;}
    case 'DISCARD_TILE': {const i=s.hand.findIndex((x:{id:string})=>x.id===c.tileId);await page.locator('.hand-tile').nth(i).click();await page.getByRole('button',{name:'Discard selected'}).click();break;}
    case 'END_TURN':await page.getByRole('button',{name:'End turn'}).click();break;
