@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ARCHETYPES, simulateRun } from './simulate';
 import type { Archetype, SimulationResult } from './simulate';
 
-export interface SimulationOptions {runs:number; difficulties:number[]; archetypes:Archetype[]; seed:string;}
+export interface SimulationOptions {runs:number; difficulties:number[]; archetypes:Archetype[]; seed:string; seedMode?:'shared'|'independent';}
 export interface GroupReport {archetype:Archetype;difficulty:number;runs:number;wins:number;winRate:number;meanFloor:number;meanGold:number;meanCommands:number;meanEnemyAttacksPerCombat:number;floorsCleared:number[];deathsByFloor:number[];rewards:Record<string,number>;relics:Record<string,number>;eventChoices:Record<string,number>;violations:number;violationSamples:string[];}
 export interface SimulationReport {simulatorVersion:2;rulesFingerprint:string;balanceConfig:typeof CONFIG;seedScheme:string;options:SimulationOptions;groups:GroupReport[];totalRuns:number;totalViolations:number;}
 const round=(n:number)=>Math.round(n*10000)/10000;
@@ -16,12 +16,16 @@ export function rulesFingerprint():string {
  for(const file of ['simulate.ts','simulate-v2.ts'])hash.update(file).update(readFileSync(new URL(file,import.meta.url)));
  return hash.update(JSON.stringify(CONFIG)).digest('hex');
 }
-export function simulateMatrix(options:SimulationOptions):SimulationReport {
+/** Shared seeds allow paired strategy comparisons; independent mode uses distinct seed strings per cell. */
+export function matrixSeed(options:SimulationOptions,archetype:Archetype,difficulty:number,index:number):string {
+ return options.seedMode==='independent'?`${options.seed}-${difficulty}-${archetype}-${index}`:`${options.seed}-${difficulty}-${index}`;
+}
+export function simulateMatrix(options:SimulationOptions,onGroup?:(group:GroupReport)=>void):SimulationReport {
  const groups:GroupReport[]=[];
  for(const archetype of options.archetypes)for(const difficulty of options.difficulties){
   const group:GroupReport={archetype,difficulty,runs:options.runs,wins:0,winRate:0,meanFloor:0,meanGold:0,meanCommands:0,meanEnemyAttacksPerCombat:0,floorsCleared:[0,0,0,0],deathsByFloor:[0,0,0],rewards:{},relics:{},eventChoices:{},violations:0,violationSamples:[]};let attacks=0,combats=0;
   for(let i=0;i<options.runs;i++){
-   const seed=`${options.seed}-${difficulty}-${i}`;const r:SimulationResult=simulateRun(seed,difficulty,archetype);
+   const seed=matrixSeed(options,archetype,difficulty,i);const r:SimulationResult=simulateRun(seed,difficulty,archetype);
    if(r.state.phase==='victory')group.wins++;else if(r.state.phase==='defeat')group.deathsByFloor[r.state.floor-1]++;
    group.floorsCleared[r.state.floorsCleared]++;group.meanFloor+=r.state.floor;group.meanGold+=r.state.goldEarned;group.meanCommands+=r.commands.length;attacks+=r.combatTurns;combats+=r.combats;
    for(const [key,value] of Object.entries(r.rewards))group.rewards[key]=(group.rewards[key]??0)+value;
@@ -30,11 +34,11 @@ export function simulateMatrix(options:SimulationOptions):SimulationReport {
    group.violations+=r.violations.length;
    for(const error of r.violations)if(group.violationSamples.length<10)group.violationSamples.push(`${seed}: ${error}`);
   }
-  group.winRate=round(group.wins/options.runs);group.meanFloor=round(group.meanFloor/options.runs);group.meanGold=round(group.meanGold/options.runs);group.meanCommands=round(group.meanCommands/options.runs);group.meanEnemyAttacksPerCombat=round(attacks/(combats||1));groups.push(group);
+  group.winRate=round(group.wins/options.runs);group.meanFloor=round(group.meanFloor/options.runs);group.meanGold=round(group.meanGold/options.runs);group.meanCommands=round(group.meanCommands/options.runs);group.meanEnemyAttacksPerCombat=round(attacks/(combats||1));groups.push(group);onGroup?.(group);
  }
- return {simulatorVersion:2,rulesFingerprint:rulesFingerprint(),balanceConfig:JSON.parse(JSON.stringify(CONFIG)) as typeof CONFIG,seedScheme:'<seed>-<difficulty>-<run index>; shared across archetypes',options,groups,totalRuns:groups.length*options.runs,totalViolations:groups.reduce((n,g)=>n+g.violations,0)};
+ return {simulatorVersion:2,rulesFingerprint:rulesFingerprint(),balanceConfig:JSON.parse(JSON.stringify(CONFIG)) as typeof CONFIG,seedScheme:options.seedMode==='independent'?'<seed>-<difficulty>-<archetype>-<run index>; distinct across archetypes':'<seed>-<difficulty>-<run index>; shared across archetypes',options,groups,totalRuns:groups.length*options.runs,totalViolations:groups.reduce((n,g)=>n+g.violations,0)};
 }
-const usage='Usage: npm run simulate:v2 -- [--runs N] [--difficulties 0,1,...,10|all] [--archetypes aggressive,defensive,economy,elemental,engraver,survival|all] [--seed PREFIX] [--json FILE] [--csv FILE]';
+const usage='Usage: npm run simulate:v2 -- [--runs N] [--difficulties 0,1,...,10|all] [--archetypes aggressive,defensive,economy,elemental,engraver,survival|all] [--seed PREFIX] [--seed-mode shared|independent] [--json FILE] [--csv FILE]';
 export function parseArgs(args:string[]):{options:SimulationOptions;json?:string;csv?:string;help:boolean} {
  const out:{options:SimulationOptions;json?:string;csv?:string;help:boolean}={options:{runs:50,difficulties:[0,5,10],archetypes:[...ARCHETYPES],seed:'m5-v2'},help:false};
  for(let i=0;i<args.length;i++){
@@ -44,6 +48,7 @@ export function parseArgs(args:string[]):{options:SimulationOptions;json?:string
    case '--difficulties':if(value!=='all'&&value.split(',').some(part=>!/^\d+$/.test(part)))throw Error('Difficulties must be integers');out.options.difficulties=value==='all'?Array.from({length:11},(_,n)=>n):value.split(',').map(Number);break;
    case '--archetypes':out.options.archetypes=value==='all'?[...ARCHETYPES]:value.split(',') as Archetype[];break;
    case '--seed':out.options.seed=value;break;
+   case '--seed-mode':if(value!=='shared'&&value!=='independent')throw Error('Seed mode must be shared or independent');out.options.seedMode=value;break;
    case '--json':out.json=value;break;
    case '--csv':out.csv=value;break;
    default:throw Error(`Unknown flag ${flag}`);
@@ -63,7 +68,7 @@ export function toCsv(report:SimulationReport):string {
 function main(){
  try{
   const args=parseArgs(process.argv.slice(2));if(args.help){console.log(usage);return;}
-  const report=simulateMatrix(args.options);
+  const report=simulateMatrix(args.options,group=>console.error(`Completed ${group.archetype} difficulty ${group.difficulty}: ${group.runs} runs, ${group.violations} violations`));
   console.log(toCsv(report).trimEnd());console.log(`Total: ${report.totalRuns} runs; invariant violations: ${report.totalViolations}`);
   if(args.json)writeFileSync(args.json,JSON.stringify(report,null,2)+'\n');if(args.csv)writeFileSync(args.csv,toCsv(report));
   if(report.totalViolations)process.exitCode=1;
